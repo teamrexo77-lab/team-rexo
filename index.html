@@ -137,6 +137,17 @@ h2 em{background:linear-gradient(90deg,var(--gold) 35%,#fff 50%,var(--gold) 65%)
 @keyframes track{from{letter-spacing:.2em;filter:blur(8px)}}
 @keyframes sheen{to{background-position:-250%}}
 @keyframes left{from{opacity:0;transform:translateX(-30px)}}
+#team{max-width:none;background:#0b0a0c;color:#f4efe6;text-align:center;padding:72px 0;border:0}
+#team h2{padding:0 20px}
+#people{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:48px 32px}
+.person{width:min(100%,420px);opacity:0;transform:translateY(60px);transition:1s cubic-bezier(.2,.8,.2,1)}.person.in{opacity:1;transform:none}
+.person img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border:0;
+ -webkit-mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent),linear-gradient(to bottom,transparent,#000 10%,#000 72%,transparent);-webkit-mask-composite:source-in;
+ mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent),linear-gradient(to bottom,transparent,#000 10%,#000 72%,transparent);mask-composite:intersect}
+.person div{position:relative;margin-top:-56px;padding:0 24px}
+.person small{font:700 13px 'DM Sans',sans-serif;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
+.person h3{font:400 clamp(40px,12vw,60px)/1.25 var(--d);text-transform:uppercase;overflow-wrap:anywhere}
+.person p{white-space:pre-line;color:#b5aea3}
 </style>
 </head>
 <body>
@@ -157,6 +168,7 @@ h2 em{background:linear-gradient(90deg,var(--gold) 35%,#fff 50%,var(--gold) 65%)
 <div class="tape" aria-hidden="true"><div>TEAM REXO ✦ 1000+ GLORY ✦ 50+ GUILD WAR ✦ IDUKKI ✦ </div><div>TEAM REXO ✦ 1000+ GLORY ✦ 50+ GUILD WAR ✦ IDUKKI ✦ </div></div>
 
 <a id="cbanner" class="cb" hidden><img id="cbimg" alt=""><div><h3 id="cbt"></h3><p id="cbx"></p></div></a>
+<section id="team" hidden><h2>Introducing <em>നമ്മുടെ Leaders &amp; Officers</em></h2><div id="people"></div></section>
 <section id="about" class="rv">
  <h2>Who we are <em>ഞങ്ങൾ ആരാണ്</em></h2>
  <p class="big" data-k="aboutLine"></p>
@@ -273,6 +285,7 @@ const badge=p=>el("span",rank(p.role),"badge "+rank(p.role).toLowerCase());
 function banner(){
  const img=String(cfg.bannerImage||""),link=String(cfg.bannerLink||""),has=cfg.bannerTitle||cfg.bannerText||img;
  $("cbanner").hidden=!has;$("cbt").textContent=cfg.bannerTitle||"";$("cbx").textContent=cfg.bannerText||"";
+ $("cbt").parentElement.hidden=!(cfg.bannerTitle||cfg.bannerText);
  $("cbimg").hidden=!img.startsWith("data:image/");if(!$("cbimg").hidden)$("cbimg").src=img;
  if(link.startsWith("https://")){$("cbanner").href=link;$("cbanner").target="_blank";$("cbanner").rel="noopener"}else $("cbanner").removeAttribute("href");
  const t=String(cfg.ticker||"").trim();$("tick").hidden=!t;
@@ -312,7 +325,16 @@ $("more").onclick=()=>{$("q2").value="";renderAll();$("all").showModal()};
 apply();render();
 if(window.DEVELOPER_URL)$("dev").href=DEVELOPER_URL;
 
+let teamKey="";
+const seen=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle("in",e.isIntersecting||(e.target.classList.contains("in")&&e.intersectionRatio>0))),{threshold:[0,.08]});
+function renderTeam(list){
+ const key=JSON.stringify(list);if(key===teamKey)return;teamKey=key;$("team").hidden=!list.length;seen.disconnect();
+ $("people").replaceChildren(...[...list].sort((a,b)=>(b.role==="Leader")-(a.role==="Leader")).map(p=>{
+  const c=el("article","","person"),i=el("img",""),t=el("div","");i.src="/img/"+encodeURIComponent(p.img);i.alt=p.name;i.loading="lazy";
+  t.append(el("small",p.role),el("h3",p.name),el("p",p.text));c.append(i,t);seen.observe(c);return c}));
+}
 function use(d){
+ renderTeam(d.team||[]);
  cfg={...DEFAULTS,...d.cfg};players=d.members||PLAYERS;gifts=d.giveaways||[];apply();render();renderGifts();count();if($("all").open)renderAll();
 }
 {

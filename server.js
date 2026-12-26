@@ -28,7 +28,8 @@ function firestore(sa) {
     }
     return r.json();
   }
-  const wrap = o => ({ fields: { json: { stringValue: JSON.stringify(o) } } }), open = d => JSON.parse(d.fields.json.stringValue);
+  const wrap = o => ({ fields: { json: { stringValue: JSON.stringify(o) } } }), // ഈ app എഴുതാത്ത (console-ൽ കൈകൊണ്ട് ഉണ്ടാക്കിയ / പഴയ) documents ഒഴിവാക്കും
+  open = d => { try { return JSON.parse(d.fields.json.stringValue); } catch { return null; } };
   return {
     getState: async () => { const d = await call("GET", "/server/state"); return d && open(d); },
     setState: s => call("PATCH", "/server/state", wrap(s)),
@@ -37,7 +38,7 @@ function firestore(sa) {
     listApps: async () => {
       let all = [], page = "";
       do { const d = await call("GET", "/applications?pageSize=300" + (page && "&pageToken=" + encodeURIComponent(page))) || {};
-        all = all.concat((d.documents || []).map(open)); page = d.nextPageToken || ""; } while (page);
+        all = all.concat((d.documents || []).map(open).filter(Boolean)); page = d.nextPageToken || ""; } while (page);
       return all;
     }
   };

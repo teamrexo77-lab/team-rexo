@@ -123,6 +123,7 @@ h1 .w+.w span{animation:loop 7s cubic-bezier(.2,.9,.2,1) infinite both,fill 7s i
 #dash section{animation:up .6s both}.row{animation:up .4s both;transition:.25s}.row:hover{border-color:var(--gold);transform:translateY(-3px)}
 @keyframes bob{50%{transform:translateY(-9px)}}@keyframes twitch{0%,90%,100%{transform:none}95%{transform:rotate(-10deg)}}
 @keyframes hop{0%,70%,100%{transform:none}80%{transform:translateY(-10px)}}@keyframes shake{25%{transform:translateX(-14px)}75%{transform:translateX(14px)}}
+#dash select{width:100%;padding:12px;background:var(--panel);color:var(--bone);border:1px solid var(--line);font:inherit}
 </style>
 </head>
 <body>
@@ -149,6 +150,13 @@ h1 .w+.w span{animation:loop 7s cubic-bezier(.2,.9,.2,1) infinite both,fill 7s i
 <label for="bfile">Banner ചിത്രം</label><input id="bfile" type="file" accept="image/*">
 <img id="bprev" alt="Banner preview" hidden style="max-width:100%;margin-top:12px">
 <button class="btn ghost" type="button" id="bdel" hidden style="margin-top:10px">ചിത്രം മാറ്റുക</button><div class="acts"><button class="btn">Save site</button></div></form></section>
+ <section><h2>Leaders <em>പരിചയപ്പെടുത്തൽ</em></h2>
+<p class="mu">Photo: 9:16 (1080 × 1920). Background: #0B0A0C, അല്ലെങ്കിൽ background ഇല്ലാത്ത PNG.</p>
+<form id="tf"><label for="t_name">പേര്</label><input id="t_name" type="text" required maxlength="40">
+<label for="t_role">Role</label><select id="t_role"><option>Leader</option><option>Officer</option></select>
+<label for="t_text">കുറച്ച് വാക്കുകൾ</label><textarea id="t_text" maxlength="400"></textarea>
+<label for="t_photo">Photo (edit ചെയ്യുമ്പോൾ ഒഴിച്ചിട്ടാൽ പഴയത് തുടരും)</label><input id="t_photo" type="file" accept="image/*">
+<div class="acts"><button class="btn">Save person</button><button class="btn ghost" type="reset">Clear</button></div></form><div id="tlist"></div></section>
  <section><h2>Giveaway <em>redeem codes</em></h2><form id="gf">
 <label for="g_title">Title</label><input id="g_title" type="text" required maxlength="60">
 <label for="g_info">വിവരണം</label><input id="g_info" type="text" maxlength="200">
@@ -156,7 +164,10 @@ h1 .w+.w span{animation:loop 7s cubic-bezier(.2,.9,.2,1) infinite both,fill 7s i
 <label for="g_opens">തുറക്കുന്ന സമയം (ഒഴിച്ചിട്ടാൽ ഇപ്പോൾ)</label><input id="g_opens" type="datetime-local">
 <label for="g_ends">അവസാനിക്കുന്ന സമയം</label><input id="g_ends" type="datetime-local" required>
 <div class="acts"><button class="btn">Post giveaway</button></div></form><div id="glist"></div></section>
- <section><h2>Players <em>add / edit</em></h2><form id="pf"><div id="pfields"></div><div class="acts"><button class="btn">Save player</button><button class="btn ghost" type="reset">Clear</button></div></form><div id="plist"></div></section>
+ <section><h2>Players <em>add / edit</em></h2><form id="pf"><div id="pfields"></div><div class="acts"><button class="btn">Save player</button><button class="btn ghost" type="reset">Clear</button></div></form><div class="acts"><button class="btn ghost" type="button" id="csvdl">⬇ CSV download</button></div>
+<label for="csvup">CSV upload (ഇപ്പോഴുള്ള list മുഴുവനായി മാറും)</label><input id="csvup" type="file" accept=".csv,text/csv">
+<p id="csvmsg" class="mu"></p><div class="acts" id="csvacts"></div>
+<div id="plist"></div></section>
  <section><h2>Applications <em>അപേക്ഷകൾ</em></h2><div id="apps"></div></section>
 </div>
 </main>
@@ -202,8 +213,54 @@ function showGifts(list){$("glist").replaceChildren(...list.map(g=>{const r=el("
 async function call(action,extra){
  const r=await(await fetch("/api/admin",{method:"POST",headers:{authorization:"Bearer "+auth},body:JSON.stringify({action,...extra})})).json();
  if(!r.ok){if(/വീണ്ടും login/.test(r.error)){auth=null;leave();why(r.error)}throw new Error(r.error)}
- state=r;players=r.members||PLAYERS;showPlayers();showApps(r.apps);showGifts(r.giveaways);return r;
+ state=r;players=r.members||PLAYERS;showPlayers();showApps(r.apps);showGifts(r.giveaways);showTeam(r.team||[]);return r;
 }
+// ---- Leaders ----
+let person="";
+function showTeam(list){$("tlist").replaceChildren(...list.map(p=>{const r=el("div","","row"),a=el("div","","acts"),i=el("img","");
+ i.src="/img/"+encodeURIComponent(p.img);i.alt="";i.style.cssText="width:80px;aspect-ratio:9/16;object-fit:cover";
+ a.append(btn("Edit",()=>{person=p.id;$("t_name").value=p.name;$("t_role").value=p.role;$("t_text").value=p.text;$("t_photo").value="";$("tf").scrollIntoView()}),btn("Delete",()=>call("delPerson",{id:p.id}),true));
+ r.append(i,el("h3",p.name),el("p",p.role,"mu"),a);return r}))}
+async function shrink(file){
+ const img=await createImageBitmap(file),k=Math.min(1,720/img.width,1280/img.height),c=document.createElement("canvas");
+ c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+ let q=.86,d=c.toDataURL("image/webp",q);
+ while(d.length>600000&&q>.3){q-=.1;d=c.toDataURL("image/webp",q)}
+ if(d.length>600000)throw new Error("big");return d;
+}
+$("tf").onsubmit=async e=>{e.preventDefault();let photo="";
+ try{if($("t_photo").files[0])photo=await shrink($("t_photo").files[0])}catch(x){return toast("ഈ ചിത്രം എടുക്കാൻ പറ്റിയില്ല")}
+ try{await call("savePerson",{person:{id:person,name:$("t_name").value.trim(),role:$("t_role").value,text:$("t_text").value.trim(),photo}});e.target.reset();toast("Saved ✓")}catch(x){toast(x.message)}};
+$("tf").onreset=()=>person="";
+// ---- CSV ----
+const COLS=["name","uid","role","level","rank"];
+const cell=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+function parseCSV(t){
+ t=t.replace(/^\uFEFF/,"");const first=t.split(/\r?\n/)[0],sep=first.includes(";")&&!first.includes(",")?";":",";
+ const rows=[[""]];let q=false;
+ for(let i=0;i<t.length;i++){const c=t[i],r=rows[rows.length-1];
+  if(q){if(c!=='"')r[r.length-1]+=c;else if(t[i+1]==='"'){r[r.length-1]+='"';i++}else q=false}
+  else if(c==='"'&&r[r.length-1]==="")q=true;else if(c===sep)r.push("");else if(c==="\n")rows.push([""]);else if(c!=="\r")r[r.length-1]+=c}
+ return rows.filter(r=>r.some(x=>x.trim()));
+}
+function readMembers(text){
+ const rows=parseCSV(text),head=(rows.shift()||[]).map(x=>x.trim().toLowerCase());
+ if(!head.includes("name")||!head.includes("uid"))throw new Error("ആദ്യ വരിയിൽ name, uid എന്നീ തലക്കെട്ടുകൾ വേണം");
+ if(!rows.length||rows.length>100)throw new Error("1 മുതൽ 100 വരെ players വേണം");
+ const seen=new Set();
+ return rows.map((r,n)=>{const p=Object.fromEntries(COLS.map(k=>[k,head.includes(k)?String(r[head.indexOf(k)]??"").trim().replace(/^'(?=[=+\-@])/,""):""])),line="വരി "+(n+2)+": ";
+  if(!p.name)throw new Error(line+"പേര് ഇല്ല");
+  if(p.uid&&!/^\d{6,12}$/.test(p.uid))throw new Error(line+"UID അക്കങ്ങൾ മാത്രം ആയിരിക്കണം");
+  if(p.uid&&seen.has(p.uid))throw new Error(line+"ഈ UID രണ്ടു തവണ ഉണ്ട്");seen.add(p.uid);
+  p.role=["Leader","Officer"].find(x=>x.toLowerCase()===p.role.toLowerCase())||"Member";
+  return{...p,id:"c"+Date.now()+"-"+n}});
+}
+$("csvdl").onclick=()=>{const text="\uFEFF"+[COLS.join(","),...players.map(p=>COLS.map(k=>cell(p[k])).join(","))].join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));a.download="team-rexo-members.csv";document.body.append(a);a.click();a.remove()};
+$("csvup").onchange=async e=>{const file=e.target.files[0];$("csvacts").replaceChildren();if(!file)return;
+ try{const list=readMembers(await file.text());$("csvmsg").textContent=list.length+" players കണ്ടു. ഇപ്പോഴുള്ള "+players.length+" പേരുടെ list മാറും.";
+  $("csvacts").append(btn("Save "+list.length+" players",async()=>{await saveMembers(list);$("csvacts").replaceChildren();$("csvmsg").textContent=list.length+" players update ആയി ✓";$("csvup").value=""}))}
+ catch(x){$("csvmsg").textContent=x.message;e.target.value=""}};
 $("gf").onsubmit=async e=>{e.preventDefault();
  const opens=$("g_opens").value?+new Date($("g_opens").value):Date.now(),ends=+new Date($("g_ends").value);
  if(ends<=opens||ends<=Date.now())return toast("അവസാനിക്കുന്ന സമയം ശരിയല്ല");

@@ -23,7 +23,7 @@ function firestore(sa) {
     if (!r.ok) {
       const text = await r.text();
       // ഇല്ലാത്ത document വായിക്കുന്നത് പ്രശ്നമല്ല; database തന്നെ ഇല്ലെങ്കിലോ save പരാജയപ്പെട്ടാലോ error
-      if (r.status === 404 && method === "GET" && !/database/i.test(text)) return null;
+      if (r.status === 404 && method === "GET" && !/database[^"]*does not exist/i.test(text)) return null;
       throw Object.assign(new Error("firestore " + r.status + " " + text.slice(0, 300)), { db: true });
     }
     return r.json();

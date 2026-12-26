@@ -35,6 +35,9 @@ function firestore(sa) {
     setState: s => call("PATCH", "/server/state", wrap(s)),
     addApp: a => call("POST", "/applications?documentId=" + a.id, wrap(a)),
     delApp: id => call("DELETE", "/applications/" + encodeURIComponent(id)),
+    setImg: (id, data) => call("PATCH", "/images/" + id, wrap({ data })),
+    getImg: async id => { const d = await call("GET", "/images/" + id), o = d && open(d); return o && o.data; },
+    delImg: id => call("DELETE", "/images/" + id),
     listApps: async () => {
       let all = [], page = "";
       do { const d = await call("GET", "/applications?pageSize=300" + (page && "&pageToken=" + encodeURIComponent(page))) || {};
@@ -44,13 +47,13 @@ function firestore(sa) {
   };
 }
 function memory() {
-  let state = null; const apps = new Map();
-  return { getState: async () => state, setState: async s => { state = s; }, addApp: async a => apps.set(a.id, a), delApp: async id => apps.delete(id), listApps: async () => [...apps.values()] };
+  let state = null; const apps = new Map(), imgs = new Map();
+  return { setImg: async (id, d) => imgs.set(id, d), getImg: async id => imgs.get(id), delImg: async id => imgs.delete(id), getState: async () => state, setState: async s => { state = s; }, addApp: async a => apps.set(a.id, a), delApp: async id => apps.delete(id), listApps: async () => [...apps.values()] };
 }
 const db = SERVICE_ACCOUNT ? firestore(JSON.parse(SERVICE_ACCOUNT)) : memory();
 
 let cached = null;
-const readState = async () => cached || (cached = { cfg: null, members: null, giveaways: [], ...(await db.getState()) });
+const readState = async () => cached || (cached = { cfg: null, members: null, giveaways: [], team: [], ...(await db.getState()) });
 let queue = Promise.resolve();
 const serial = fn => (queue = queue.then(fn, fn));
 
@@ -98,7 +101,7 @@ async function api(req, url, body, ip) {
   const now = Date.now(), route = req.method + " " + url.pathname;
   if (route === "GET /api/public") {
     const s = await readState();
-    return { ok: true, cfg: s.cfg, members: s.members, giveaways: s.giveaways.map(({ code, ...g }) => g) };
+    return { ok: true, cfg: s.cfg, members: s.members, team: s.team, giveaways: s.giveaways.map(({ code, ...g }) => g) };
   }
   const m = url.pathname.match(/^\/api\/gifts\/([\w-]+)\/code$/);
   if (m && req.method === "GET") {
@@ -143,10 +146,26 @@ async function api(req, url, body, ip) {
       }
       if (a === "delGift") s.giveaways = s.giveaways.filter(g => g.id !== body.id);
       if (a === "delApp") await db.delApp(str(body.id, 60));
-      if (["saveCfg", "saveMembers", "addGift", "delGift"].includes(a)) { await db.setState(s); cached = s; }
+      let oldImg = "";
+      if (a === "savePerson") {
+        const p = body.person || {}, i = s.team.findIndex(x => x.id === p.id), old = s.team[i];
+        const person = { id: old ? old.id : crypto.randomUUID(), name: str(p.name, 40), role: ["Leader", "Officer"].includes(p.role) ? p.role : "Officer", text: str(p.text, 400), img: old ? old.img : "" };
+        if (!person.name) throw bad(400, "പേര് വേണം");
+        if (!old && s.team.length >= 12) throw bad(400, "12 പേരിൽ കൂടുതൽ പറ്റില്ല");
+        if (p.photo) {
+          if (!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.photo) || p.photo.length > 700000) throw bad(400, "ചിത്രം ശരിയല്ല");
+          oldImg = person.img; person.img = crypto.randomUUID();
+          await db.setImg(person.img, p.photo);
+        }
+        if (!person.img) throw bad(400, "ഒരു photo തിരഞ്ഞെടുക്കൂ");
+        if (old) s.team[i] = person; else s.team.push(person);
+      }
+      if (a === "delPerson") { oldImg = (s.team.find(x => x.id === body.id) || {}).img || ""; s.team = s.team.filter(x => x.id !== body.id); }
+      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson"].includes(a)) { await db.setState(s); cached = s; }
+      if (oldImg) await db.delImg(oldImg).catch(e => console.error(e.message));
       const apps = [];
       for (const x of await db.listApps()) if (now - x.time > 30 * 86400000) await db.delApp(x.id); else apps.push(x);
-      return { ok: true, cfg: s.cfg, members: s.members, giveaways: s.giveaways, apps: apps.sort((x, y) => y.time - x.time) };
+      return { ok: true, cfg: s.cfg, members: s.members, team: s.team, giveaways: s.giveaways, apps: apps.sort((x, y) => y.time - x.time) };
     });
   }
   throw bad(404, "Not found");
@@ -158,12 +177,22 @@ const hashes = ["index.html", "admin.html"].flatMap(f => [...fs.readFileSync(pat
   .map(m => "'sha256-" + crypto.createHash("sha256").update(m[1].replace(/\r\n?/g, "\n")).digest("base64") + "'"));
 const CSP = `default-src 'none'; script-src 'self' ${hashes.join(" ")}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 const FILES = { "/": "index.html", "/index.html": "index.html", "/admin": "admin.html", "/admin.html": "admin.html", "/config.js": "config.js", "/themes.js": "themes.js" };
+const imageCache = new Map();
 http.createServer(async (req, res) => {
   const headers = { "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "cache-control": "no-store", "content-security-policy": CSP,
     "strict-transport-security": "max-age=31536000", "permissions-policy": "camera=(), microphone=(), geolocation=()", "cross-origin-opener-policy": "same-origin" };
   const send = (status, type, data) => { res.writeHead(status, { ...headers, "content-type": type + "; charset=utf-8" }); res.end(data); };
   try {
     const url = new URL(req.url, "http://x");
+    const img = req.method === "GET" && url.pathname.match(/^\/img\/([\w-]+)$/);
+    if (img) {
+      // team-ൽ ഉള്ള ചിത്രങ്ങൾ മാത്രം കൊടുക്കും
+      const id = img[1], data = (await readState()).team.some(p => p.img === id) && (imageCache.get(id) || await db.getImg(id));
+      if (!data) return send(404, "text/plain", "Not found");
+      imageCache.set(id, data);
+      res.writeHead(200, { ...headers, "content-type": data.slice(5, data.indexOf(";")), "cache-control": "public, max-age=31536000, immutable" });
+      return res.end(Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
+    }
     if (url.pathname.startsWith("/api/")) {
       const origin = req.headers.origin;
       if (req.method === "POST" && origin && new URL(origin).host !== req.headers.host) throw bad(403, "Forbidden");

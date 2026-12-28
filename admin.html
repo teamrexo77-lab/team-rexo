@@ -2,6 +2,10 @@
 <html lang="ml">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>TEAM REXO Admin</title>
@@ -180,6 +184,11 @@ h1 .w+.w span{animation:loop 7s cubic-bezier(.2,.9,.2,1) infinite both,fill 7s i
 <div id="tabs" role="tablist"></div>
  <section><p class="mu" id="mode"></p><h2>Site <em>വിവരങ്ങൾ</em></h2><form id="sf"><label for="c_theme">Theme (festival)</label><select id="c_theme" style="width:100%;padding:12px;background:var(--panel);color:var(--bone);border:1px solid var(--line);font:inherit">
 <option value="normal">Normal</option><option value="christmas">Christmas</option><option value="onam">Onam</option><option value="vishu">Vishu</option><option value="eid">Eid</option><option value="diwali">Diwali</option><option value="holi">Holi</option><option value="independence">Independence Day</option><option value="newyear">New Year</option></select>
+<label for="wfile">Festival wishes ചിത്രം (മുകളിൽ തിരഞ്ഞെടുത്ത theme-ന്)</label>
+<p class="mu" id="wnote"></p>
+<input type="file" id="wfile" accept="image/*">
+<img id="wprev" alt="" hidden style="display:block;max-width:100%;margin:10px 0;border-radius:10px">
+<button type="button" class="btn ghost" id="wdel" hidden>ചിത്രം നീക്കുക</button>
 <div id="fields"></div>
 <label for="bfile">Banner ചിത്രം</label><input id="bfile" type="file" accept="image/*">
 <img id="bprev" alt="Banner preview" hidden style="max-width:100%;margin-top:12px">
@@ -214,7 +223,7 @@ const ADMIN_USER="ansonadmin";
 const $=id=>document.getElementById(id);
 const el=(t,text,c)=>{const e=document.createElement(t);e.textContent=text;if(c)e.className=c;return e};
 const toast=m=>{$("toast").textContent=m;$("toast").hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").hidden=true,3000)};
-const L={bannerTitle:"Banner തലക്കെട്ട്",bannerText:"Banner എഴുത്ത്",bannerLink:"Banner link (https://...)",ticker:"താഴെ scroll ചെയ്യുന്ന എഴുത്ത്",leader:"Leader",instagram:"Instagram ID (@ ഇല്ലാതെ)",members:"Members",honor:"Honor",points:"Activity points",level:"Guild level",guildId:"Guild ID",glory:"Minimum glory",war:"Minimum guild war",aboutLine:"About തലവാചകം",about:"About",rules:"നിയമങ്ങൾ (ഓരോ വരിയിൽ ഒന്ന്)"};
+const L={bannerTitle:"Banner തലക്കെട്ട്",bannerText:"Banner എഴുത്ത്",bannerLink:"Banner link (https://...)",ticker:"താഴെ scroll ചെയ്യുന്ന എഴുത്ത്",leader:"Leader",instagram:"Instagram ID (@ ഇല്ലാതെ)",members:"Members",honor:"Honor",points:"Activity points",level:"Guild level",guildId:"Guild ID",glory:"Minimum glory",war:"Minimum guild war",aboutLine:"About തലവാചകം",about:"About",rules:"നിയമങ്ങൾ (ഓരോ വരിയിൽ ഒന്ന്)",gsc:"Google Search Console verification (meta tag paste ചെയ്യാം)"};
 const P={name:"Name",uid:"UID",role:"Role",level:"Level",rank:"Rank"};
 function field(box,id,label,long){const l=el("label",label);l.htmlFor=id;const i=document.createElement(long?"textarea":"input");i.id=id;if(!long)i.type="text";box.append(l,i)}
 Object.entries(L).forEach(([k,v])=>field($("fields"),"c_"+k,v,k==="about"||k==="rules"));
@@ -232,7 +241,7 @@ let players=[],editing=null,state,auth=null,bannerKeep;
 function btn(text,fn,danger){const b=el("button",text,"btn"+(danger?"":" ghost"));b.type="button";
  let armed=false;b.onclick=async()=>{if(danger&&!armed){armed=true;b.textContent="ഉറപ്പാണോ? വീണ്ടും ഞെക്കൂ";setTimeout(()=>{armed=false;b.textContent=text},3000);return}
   try{await fn()}catch(e){toast("പറ്റിയില്ല: "+(e.code||e.message))}};return b}
-function showCfg(c){bannerImage=c.bannerImage||"";preview();setTheme(c.theme||"normal");$("c_theme").value=c.theme||"normal";Object.keys(L).forEach(k=>$("c_"+k).value=c[k]??"")}
+function showCfg(c){bannerImage=c.bannerImage||"";preview();setTheme(c.theme||"normal");$("c_theme").value=c.theme||"normal";showWish();Object.keys(L).forEach(k=>$("c_"+k).value=c[k]??"")}
 const saveMembers=list=>call("saveMembers",{members:list});
 function showPlayers(){$("plist").replaceChildren(...players.map(p=>{const r=el("div","","row"),a=el("div","","acts");
  a.append(btn("Edit",()=>{editing=p.id;Object.keys(P).forEach(k=>$("p_"+k).value=p[k]||(k==="role"?"Member":""));$("pf").scrollIntoView()}),btn("Delete",()=>saveMembers(players.filter(x=>x.id!==p.id)),true));
@@ -247,16 +256,25 @@ function showGifts(list){$("glist").replaceChildren(...list.map(g=>{const r=el("
 async function call(action,extra){
  const r=await(await fetch("/api/admin",{method:"POST",headers:{authorization:"Bearer "+auth},body:JSON.stringify({action,...extra})})).json();
  if(!r.ok){if(/വീണ്ടും login/.test(r.error)){auth=null;leave();why(r.error)}throw new Error(r.error)}
- state=r;players=r.members||PLAYERS;showPlayers();showApps(r.apps);showGifts(r.giveaways);showTeam(r.team||[]);return r;
+ state=r;fest=r.fest||{};showWish();players=r.members||PLAYERS;showPlayers();showApps(r.apps);showGifts(r.giveaways);showTeam(r.team||[]);return r;
 }
+// ---- Festival wishes image ----
+let fest={};
+function showWish(){const t=$("c_theme").value,id=fest[t],normal=t==="normal";
+ $("wfile").disabled=normal;$("wprev").hidden=!id;$("wdel").hidden=!id;if(id)$("wprev").src="/img/"+encodeURIComponent(id);
+ $("wnote").textContent=normal?"ആദ്യം ഒരു festival theme തിരഞ്ഞെടുക്കൂ.":id?"ഈ theme-ന് ചിത്രം ഉണ്ട്.":"ചിത്രം ഇല്ലെങ്കിൽ സാധാരണ ആശംസ എഴുത്ത് കാണിക്കും. Landscape (16:9) ചിത്രമാണ് നല്ലത്."}
+$("wfile").onchange=async e=>{const file=e.target.files[0];if(!file)return;const theme=$("c_theme").value;
+ try{const photo=await shrink(file,1440,1440);await call("saveFest",{theme,photo});toast("ചിത്രം save ആയി ✓ Theme site-ൽ വരാൻ Save site ഞെക്കൂ")}
+ catch(x){toast("ചിത്രം upload ആയില്ല")}e.target.value=""};
+$("wdel").onclick=()=>call("delFest",{theme:$("c_theme").value}).then(()=>toast("നീക്കി ✓")).catch(()=>toast("പറ്റിയില്ല"));
 // ---- Leaders ----
 let person="";
 function showTeam(list){$("tlist").replaceChildren(...list.map(p=>{const r=el("div","","row"),a=el("div","","acts"),i=el("img","");
  i.src="/img/"+encodeURIComponent(p.img);i.alt="";i.style.cssText="width:80px;aspect-ratio:9/16;object-fit:cover";
  a.append(btn("Edit",()=>{person=p.id;$("t_name").value=p.name;$("t_role").value=p.role;$("t_text").value=p.text;$("t_photo").value="";$("tf").scrollIntoView()}),btn("Delete",()=>call("delPerson",{id:p.id}),true));
  r.append(i,el("h3",p.name),el("p",p.role,"mu"),a);return r}))}
-async function shrink(file){
- const img=await createImageBitmap(file),k=Math.min(1,720/img.width,1280/img.height),c=document.createElement("canvas");
+async function shrink(file,mw=720,mh=1280){
+ const img=await createImageBitmap(file),k=Math.min(1,mw/img.width,mh/img.height),c=document.createElement("canvas");
  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
  let q=.86,d=c.toDataURL("image/webp",q);
  while(d.length>600000&&q>.3){q-=.1;d=c.toDataURL("image/webp",q)}
@@ -304,7 +322,7 @@ $("sf").onsubmit=async e=>{e.preventDefault();try{await call("saveCfg",{cfg:{...
 $("pf").onsubmit=async e=>{e.preventDefault();const p=val("p_",P),list=editing?players.map(x=>x.id===editing?{...p,id:editing}:x):[...players,{...p,id:"p"+Date.now()}];
  try{await saveMembers(list);e.target.reset();toast("Saved ✓")}catch(x){toast("Save ആയില്ല")}};
 $("pf").onreset=()=>editing=null;
-$("c_theme").onchange=e=>{setTheme(e.target.value);toast("Preview. Site-ൽ വരാൻ Save site ഞെക്കൂ.")};
+$("c_theme").onchange=e=>{setTheme(e.target.value);showWish();toast("Preview. Site-ൽ വരാൻ Save site ഞെക്കൂ.")};
 setTheme(DEFAULTS.theme);
 // ---- Tabs ----
 const TABS=[["⚙️","Site"],["👑","Leaders"],["🎁","Giveaway"],["👥","Players"],["📨","Apply"]];

@@ -47,6 +47,15 @@ function firestore(sa) {
     setImg: (id, data) => call("PATCH", "/images/" + id, wrap({ data })),
     getImg: async id => { const d = await call("GET", "/images/" + id), o = d && open(d); return o && o.data; },
     delImg: id => call("DELETE", "/images/" + id),
+    // ആര് code എടുത്തു: ഒരാൾക്ക് ഒരു giveaway-ന് ഒരു record (ആദ്യം എടുത്ത സമയം നിൽക്കും)
+    addClaim: c => call("POST", "/claims?documentId=" + c.id, wrap(c)).catch(e => { if (!/^firestore 409/.test(e.message)) throw e; }),
+    delClaim: id => call("DELETE", "/claims/" + encodeURIComponent(id)),
+    listClaims: async () => {
+      let all = [], page = "";
+      do { const d = await call("GET", "/claims?pageSize=300" + (page && "&pageToken=" + encodeURIComponent(page))) || {};
+        all = all.concat((d.documents || []).map(open).filter(Boolean)); page = d.nextPageToken || ""; } while (page);
+      return all;
+    },
     listApps: async () => {
       let all = [], page = "";
       do { const d = await call("GET", "/applications?pageSize=300" + (page && "&pageToken=" + encodeURIComponent(page))) || {};
@@ -56,9 +65,9 @@ function firestore(sa) {
   };
 }
 function memory() {
-  let state = null; const apps = new Map(), imgs = new Map();
+  let state = null; const apps = new Map(), imgs = new Map(), claims = new Map();
   let saved = {}; const counts = new Map();
-  return { bump: async k => { counts.set(k, (counts.get(k) || 0) + 1); return counts.get(k); }, getSessions: async () => saved, setSessions: async o => { saved = o; }, setImg: async (id, d) => imgs.set(id, d), getImg: async id => imgs.get(id), delImg: async id => imgs.delete(id), getState: async () => state, setState: async s => { state = s; }, addApp: async a => apps.set(a.id, a), delApp: async id => apps.delete(id), listApps: async () => [...apps.values()] };
+  return { addClaim: async c => { if (!claims.has(c.id)) claims.set(c.id, c); }, delClaim: async id => claims.delete(id), listClaims: async () => [...claims.values()], bump: async k => { counts.set(k, (counts.get(k) || 0) + 1); return counts.get(k); }, getSessions: async () => saved, setSessions: async o => { saved = o; }, setImg: async (id, d) => imgs.set(id, d), getImg: async id => imgs.get(id), delImg: async id => imgs.delete(id), getState: async () => state, setState: async s => { state = s; }, addApp: async a => apps.set(a.id, a), delApp: async id => apps.delete(id), listApps: async () => [...apps.values()] };
 }
 const db = SERVICE_ACCOUNT ? firestore(JSON.parse(SERVICE_ACCOUNT)) : memory();
 
@@ -125,11 +134,17 @@ async function api(req, url, body, ip) {
     const s = await readState();
     return { ok: true, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways.map(({ code, ...g }) => g) };
   }
-  const m = url.pathname.match(/^\/api\/gifts\/([\w-]+)\/code$/);
-  if (m && req.method === "GET") {
-    if (await limited("code:" + ip, 30, 600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
+  // പേര് കൊടുത്താൽ മാത്രം code; ആര് എടുത്തു എന്ന് save ചെയ്യും
+  const m = url.pathname.match(/^\/api\/gifts\/([\w-]+)\/claim$/);
+  if (m && req.method === "POST") {
+    if (await limited("code:" + ip, 30, 600000) || await limited("code:all", 1000, 3600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
+    const name = str(body.name, 30), instagram = str(body.instagram, 31).replace(/^@/, ""), vid = str(body.vid, 40);
+    if (name.length < 2 || !/^[A-Za-z0-9._]{0,30}$/.test(instagram) || !/^[a-z0-9-]{8,40}$/i.test(vid)) throw bad(400, "പേര് / Instagram ID ശരിയല്ല");
+    if (body.consent !== true) throw bad(400, "നിയമങ്ങൾ സമ്മതിക്കണം");
     const g = (await readState()).giveaways.find(x => x.id === m[1] && x.opens <= now && x.ends > now);
     if (!g) throw bad(404, "Code ലഭ്യമല്ല");
+    const who = crypto.createHash("sha256").update(vid + "|" + name.toLowerCase() + "|" + instagram.toLowerCase()).digest("hex").slice(0, 24);
+    await db.addClaim({ id: g.id + "_" + who, gift: g.title, name, instagram, time: now });
     return { ok: true, code: g.code };
   }
   if (route === "POST /api/apply") {
@@ -174,6 +189,7 @@ async function api(req, url, body, ip) {
       }
       if (a === "delGift") s.giveaways = s.giveaways.filter(g => g.id !== body.id);
       if (a === "delApp") await db.delApp(str(body.id, 60));
+      if (a === "delClaim") await db.delClaim(str(body.id, 80));
       let oldImg = "";
       if (a === "savePerson") {
         const p = body.person || {}, i = s.team.findIndex(x => x.id === p.id), old = s.team[i];
@@ -203,7 +219,10 @@ async function api(req, url, body, ip) {
       if (oldImg) await db.delImg(oldImg).catch(e => console.error(e.message));
       const apps = [];
       for (const x of await db.listApps()) if (now - x.time > 30 * 86400000) await db.delApp(x.id); else apps.push(x);
-      return { ok: true, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, apps: apps.sort((x, y) => y.time - x.time) };
+      const claims = [];
+      for (const x of await db.listClaims()) if (now - x.time > 30 * 86400000) await db.delClaim(x.id); else claims.push(x);
+      claims.sort((x, y) => y.time - x.time);
+      return { ok: true, claims, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, apps: apps.sort((x, y) => y.time - x.time) };
     });
   }
   throw bad(404, "Not found");

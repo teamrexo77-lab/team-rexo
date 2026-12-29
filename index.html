@@ -98,6 +98,21 @@ dialog{margin:auto;width:min(92vw,390px);max-height:86vh;background:var(--bone);
 dialog[open]{animation:up .35s}dialog::backdrop{background:#000d}
 dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:16px 0}dd{text-align:right;font-weight:700;overflow-wrap:anywhere}
 #done{text-align:center}
+#who{text-align:center;border-top:6px solid var(--gold);border-radius:18px}#who[open]{animation:whoin .55s cubic-bezier(.2,1.4,.4,1)}
+#who label{display:block;text-align:left;font-weight:700;margin-top:12px}
+#who input{width:100%;padding:12px;font:inherit;border:2px solid #0003;border-radius:10px;background:#fff;color:#111;transition:.25s}
+#who input:focus{outline:0;border-color:var(--red);box-shadow:0 0 0 4px #c1182f33}
+#who #werr{color:var(--red);min-height:1.75em;font-weight:700}
+#who .btn{margin:4px}#who .wx{background:none;color:var(--ink)}#who.shake form{animation:whoshake .4s}
+.gbox{position:relative;height:84px}.gbox span{display:inline-block;font-size:58px;animation:whobounce 1.6s ease-in-out infinite}
+.gbox i{position:absolute;left:50%;top:40px;color:var(--gold);font-style:normal;font-size:22px;animation:whospark 1.6s ease-out infinite}
+.gbox i:nth-of-type(1){--x:-90px;--y:-30px}.gbox i:nth-of-type(2){--x:80px;--y:-34px;animation-delay:.2s}.gbox i:nth-of-type(3){--x:-70px;--y:24px;animation-delay:.5s}.gbox i:nth-of-type(4){--x:72px;--y:20px;animation-delay:.7s}
+.code.pop{animation:whoin .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes whoin{from{opacity:0;transform:translateY(50px) scale(.7)}}
+@keyframes whobounce{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-14px) rotate(6deg) scale(1.1)}}
+@keyframes whospark{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(180deg)}}
+@keyframes whoshake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){#who,#who *,.code.pop{animation:none!important}}
 #done svg{width:110px;margin:6px auto;display:block;fill:none;stroke:var(--red);stroke-width:4;stroke-linecap:round}
 #done circle{stroke-dasharray:290;stroke-dashoffset:290;animation:draw .7s forwards}
 #done path{stroke-dasharray:80;stroke-dashoffset:80;animation:draw .5s .65s forwards}
@@ -293,6 +308,16 @@ nav.open #menu i:nth-child(1){transform:translateY(8px) rotate(45deg)}nav.open #
  <form method="dialog" style="margin-top:18px"><button class="btn">Close</button></form>
 </dialog>
 <dialog id="profile"><h3 id="dn"></h3><dl id="dd"></dl><form method="dialog"><button class="btn">Close</button></form></dialog>
+<dialog id="who" aria-labelledby="wh">
+ <div class="gbox" aria-hidden="true"><span>🎁</span><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div>
+ <h3 id="wh">ഒരു നിമിഷം!</h3><p>Code കാണാൻ നിങ്ങളുടെ പേര് അടിക്കൂ.</p>
+ <form id="wf" novalidate>
+  <label for="wname">പേര് *</label><input id="wname" type="text" maxlength="30" autocomplete="name" required>
+  <label for="wig">Instagram ID (വേണമെങ്കിൽ)</label><input id="wig" type="text" maxlength="30" autocomplete="off" autocapitalize="off" placeholder="@yourid">
+  <p id="werr" role="alert"></p>
+  <button class="btn">Code കാണുക →</button> <button type="button" class="btn wx" id="wclose">Close</button>
+ </form>
+</dialog>
 <dialog id="done"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><path d="m28 52 15 15 30-33"/></svg><h3 id="dh"></h3><p id="dp"></p><form method="dialog" style="margin-top:18px"><button class="btn">OK</button></form></dialog>
 
 <script src="config.js"></script>
@@ -308,16 +333,31 @@ menuBtn.onclick=()=>setMenu(!navBar.classList.contains("open"));
 document.addEventListener("click",e=>{if(!menuBtn.contains(e.target))setMenu(false)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")setMenu(false)});
 let gifts=[];const opened={};
+// പേര് ഒരു തവണ മാത്രം ചോദിക്കും; ഈ phone-ൽ തന്നെ (localStorage) സൂക്ഷിക്കും
+let who=null,pending=null,fresh="";
+try{who=JSON.parse(localStorage.getItem("rexo-who"))}catch(e){}
+async function reveal(g,m){
+ try{const d=await(await fetch("/api/gifts/"+encodeURIComponent(g.id)+"/code")).json();if(!d.ok)throw 0;opened[g.id]=d.code;fresh=g.id;renderGifts();fresh=""}catch(e){m.textContent="Code ഇപ്പോൾ ലഭ്യമല്ല. കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ."}
+}
+$("wclose").onclick=()=>$("who").close();
+$("wf").onsubmit=e=>{e.preventDefault();
+ const name=$("wname").value.trim();
+ if(name.length<2){$("werr").textContent="ആദ്യം പേര് അടിക്കൂ.";$("who").classList.remove("shake");void $("who").offsetWidth;$("who").classList.add("shake");$("wname").focus();return}
+ who={name,instagram:$("wig").value.trim().replace(/^@/,"")};
+ try{localStorage.setItem("rexo-who",JSON.stringify(who))}catch(x){}
+ $("who").close();if(pending)pending();pending=null;
+};
 function renderGifts(){
  const now=Date.now(),list=gifts.filter(g=>g.ends>now);
  $("gift").hidden=$("gnav").hidden=!list.length;
  $("gifts").replaceChildren(...list.map(g=>{
-  const c=el("div","","gv"),out=el("p",opened[g.id]||"••••-••••-••••","code"),m=el("p","","mu");
+  const c=el("div","","gv"),out=el("p",opened[g.id]||"••••-••••-••••",fresh===g.id?"code pop":"code"),m=el("p","","mu");
   const b=el("button",g.opens>now?"ഇതുവരെ തുറന്നിട്ടില്ല":opened[g.id]?"Copy code":"Code കാണുക","btn");b.disabled=g.opens>now;
   b.onclick=async()=>{
    if(opened[g.id]){try{await navigator.clipboard.writeText(opened[g.id]);m.textContent="Copied!"}catch(e){m.textContent="Code അമർത്തിപ്പിടിച്ച് copy ചെയ്യൂ."}return}
-   try{const d=await(await fetch("/api/gifts/"+encodeURIComponent(g.id)+"/code")).json();if(!d.ok)throw 0;opened[g.id]=d.code;renderGifts()}catch(e){m.textContent="Code ഇപ്പോൾ ലഭ്യമല്ല. കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ."}};
-  const a=el("a","Redeem site →");a.href="https://reward.ff.garena.com/";a.target="_blank";a.rel="noopener";a.style.cssText="color:var(--gold);margin-left:18px";
+   if(who&&who.name)return reveal(g,m);
+   pending=()=>reveal(g,m);$("werr").textContent="";$("who").showModal()};
+  const a=el("a","Redeem on Google Play →");a.href="https://play.google.com/redeem"+(opened[g.id]?"?code="+encodeURIComponent(opened[g.id]):"");a.target="_blank";a.rel="noopener";a.style.cssText="color:var(--gold);margin-left:18px";
   c.append(el("h3",g.title),el("p",g.info),el("p","തുറക്കുന്നത്: "+new Date(g.opens).toLocaleString("en-IN")+" · അവസാനിക്കുന്നത്: "+new Date(g.ends).toLocaleString("en-IN"),"mu"),out,b,a,m);
   return c}));
 }

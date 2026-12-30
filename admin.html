@@ -143,7 +143,7 @@ h1 .w+.w span{animation:loop 7s cubic-bezier(.2,.9,.2,1) infinite both,fill 7s i
 #dash .row{border-radius:14px;padding:14px}#dash .row h3{font-size:21px;margin-bottom:2px}#dash .row .acts{margin-top:12px}
 #dash .row:hover{transform:none}
 #dash{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-#tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(6,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 #tabs button{position:relative;min-height:62px;background:none;border:0;border-top:3px solid transparent;color:var(--mu);font:700 11px/1.3 'DM Sans',Manjari,sans-serif;cursor:pointer}
 #tabs button span{display:block;font-size:21px}
 #tabs button[aria-selected=true]{color:var(--gold);border-top-color:var(--gold)}
@@ -244,6 +244,15 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
 <p id="csvmsg" class="mu"></p><div class="acts" id="csvacts"></div>
 <div id="plist"></div></section>
  <section><h2>Applications <em>അപേക്ഷകൾ</em></h2><div id="apps"></div></section>
+ <section><h2>Zone <em>/giveaway page</em></h2><p class="mu">Giveaway codes "Giveaway" tab-ൽ തന്നെ. <a href="/giveaway" target="_blank" style="color:var(--gold)">Page തുറക്കുക →</a></p>
+<h2 style="margin-top:34px">News <em>Upcoming / Updates</em></h2><form id="nf"><label for="n_kind">വിഭാഗം</label><select id="n_kind" style="width:100%;padding:12px;background:var(--panel);color:var(--bone)"><option value="update">Game update</option><option value="soon">Upcoming</option></select>
+<label for="n_title">തലക്കെട്ട്</label><input id="n_title" type="text" required maxlength="80"><label for="n_text">വിവരണം</label><textarea id="n_text" maxlength="600"></textarea>
+<label for="n_date">തീയതി (optional)</label><input id="n_date" type="date"><label for="n_link">Link https://... (optional)</label><input id="n_link" type="text" maxlength="300">
+<div class="acts"><button class="btn">Add</button></div></form><div id="nlist"></div>
+<h2 style="margin-top:34px">Names <em>പേരുകൾ</em></h2><form id="of"><label for="o_tag">എല്ലാ പേരിനും മുന്നിൽ ചേർക്കേണ്ട അക്ഷരങ്ങൾ</label><input id="o_tag" type="text" maxlength="6">
+<label for="o_style">Name maker-ൽ ആദ്യം കാണിക്കേണ്ട style</label><select id="o_style" style="width:100%;padding:12px;background:var(--panel);color:var(--bone)"><option>bold</option><option>plain</option><option>script</option><option>gothic</option><option>wide</option><option>caps</option><option>wings</option><option>blade</option></select>
+<div class="acts"><button class="btn">Save</button></div></form>
+<form id="af"><label for="a_names">പുതിയ പേരുകൾ (ഒരു line-ൽ ഒന്ന്, 12 അക്ഷരം വരെ)</label><textarea id="a_names" required></textarea><div class="acts"><button class="btn">Add names</button></div></form><div id="namerows"></div></section>
 </div>
 </main>
 <div id="fx" aria-hidden="true"></div>
@@ -303,7 +312,7 @@ function showGifts(list){$("glist").replaceChildren(...list.map(g=>{const r=el("
 async function call(action,extra){
  const r=await(await fetch("/api/admin",{method:"POST",headers:{authorization:"Bearer "+auth},body:JSON.stringify({action,...extra})})).json();
  if(!r.ok){if(/വീണ്ടും login/.test(r.error)){auth=null;leave();why(r.error)}throw new Error(r.error)}
- state=r;fest=r.fest||{};showWish();players=r.members||PLAYERS;showPlayers();showApps(r.apps);showGifts(r.giveaways);showTeam(r.team||[]);showClaims(r.claims||[]);return r;
+ state=r;fest=r.fest||{};showWish();players=r.members||PLAYERS;showPlayers();showApps(r.apps);showGifts(r.giveaways);showTeam(r.team||[]);showClaims((r.claims||[]).filter(x=>!x.id.startsWith("res_")));showZone(r);return r;
 }
 // ---- Festival wishes image ----
 let fest={};
@@ -326,6 +335,22 @@ $("cldl").onclick=()=>{const q=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v
  const text="\uFEFF"+["name,instagram,giveaway,time",...claims.map(x=>[x.name,x.instagram,x.gift,when(x.time)].map(q).join(","))].join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));a.download="team-rexo-winners.csv";document.body.append(a);a.click();a.remove()};
 $("clre").onclick=()=>call("load").then(()=>toast("Updated ✓")).catch(()=>toast("പറ്റിയില്ല"));
+// ---- Zone (/giveaway page) ----
+function showZone(r){
+ $("o_tag").value=r.nameOpt?.tag||"";$("o_style").value=r.nameOpt?.style||"bold";
+ $("nlist").replaceChildren(...(r.news||[]).map(n=>{const d=el("div","","row"),a=el("div","","acts");d.append(el("h3",n.title),el("p",(n.kind==="soon"?"Upcoming":"Update")+(n.date?" · "+n.date:""),"mu"));a.append(btn("Delete",()=>call("delNews",{id:n.id}),true));d.append(a);return d}));
+ const req=Object.fromEntries((r.claims||[]).filter(x=>x.id.startsWith("res_")).map(x=>[x.id.slice(4),x]));
+ const list=[...(r.names||[])].sort((x,y)=>!!req[y.id]-!!req[x.id]);
+ $("namerows").replaceChildren(...list.map(n=>{const d=el("div","","row"),a=el("div","","acts"),q=req[n.id];d.append(el("h3",n.text));
+  if(n.reserved){d.append(el("p","Reserved "+(n.by||""),"mu"));a.append(btn("Release",()=>call("freeName",{id:n.id})))}
+  else if(q){d.append(el("p","Request: "+q.name+" @"+q.instagram,"mu"));a.append(btn("Approve",()=>call("approveName",{id:n.id})),btn("Reject",()=>call("delClaim",{id:q.id}),true))}
+  else a.append(btn("Reserve",()=>call("approveName",{id:n.id})));
+  a.append(btn("Delete",()=>call("delName",{id:n.id}),true));d.append(a);return d}));
+}
+const zone=(form,fn)=>$(form).onsubmit=async e=>{e.preventDefault();try{await fn();toast("Saved ✓")}catch(x){toast("Save ആയില്ല")}};
+zone("nf",async()=>{await call("addNews",{news:{kind:$("n_kind").value,title:$("n_title").value,text:$("n_text").value,date:$("n_date").value,link:$("n_link").value.trim()}});$("nf").reset()});
+zone("of",()=>call("saveNameOpt",{tag:$("o_tag").value,style:$("o_style").value}));
+zone("af",async()=>{await call("addNames",{list:$("a_names").value.split("\n")});$("af").reset()});
 // ---- Leaders ----
 let person="";
 function showTeam(list){$("tlist").replaceChildren(...list.map(p=>{const r=el("div","","row"),a=el("div","","acts"),i=el("img","");
@@ -384,7 +409,7 @@ $("pf").onreset=()=>editing=null;
 $("c_theme").onchange=e=>{setTheme(e.target.value);showWish();toast("Preview. Site-ൽ വരാൻ Save site ഞെക്കൂ.")};
 setTheme(DEFAULTS.theme);
 // ---- Tabs ----
-const TABS=[["⚙️","Site"],["👑","Leaders"],["🎁","Giveaway"],["👥","Players"],["📨","Apply"]];
+const TABS=[["⚙️","Site"],["👑","Leaders"],["🎁","Giveaway"],["👥","Players"],["📨","Apply"],["🆕","Zone"]];
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 const panes=[...$("dash").querySelectorAll("section")];
 function showTab(n){if(!panes[n])n=0;panes.forEach((s,i)=>s.classList.toggle("on",i===n));[...$("tabs").children].forEach((b,i)=>b.setAttribute("aria-selected",i===n));store.set("rexo_tab",n);scrollTo({top:0,behavior:"instant"})}

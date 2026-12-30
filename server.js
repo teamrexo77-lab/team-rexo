@@ -125,6 +125,10 @@ function cleanCfg(c = {}) {
   if (o.gsc) o.gsc = (o.gsc.match(/content=["']?([\w-]{20,100})/) || o.gsc.match(/^([\w-]{20,100})$/) || [])[1] || "";
   return o;
 }
+// /giveaway page: admin ഒന്നും ചേർത്തിട്ടില്ലെങ്കിൽ കാണിക്കുന്ന തുടക്ക പേരുകൾ
+const STARTER_NAMES = ["SHADOW","VIPER","BLAZE","PHANTOM","RAPTOR","VENOM","STORM","JOKER","HUNTER","REAPER","FALCON","TITAN"].map((text, i) => ({ id: "s" + i, text, reserved: false }));
+const namesOf = s => s.names || STARTER_NAMES;
+const cleanNews = n => ({ kind: n.kind === "soon" ? "soon" : "update", title: str(n.title, 80), text: str(n.text, 600), date: /^\d{4}-\d\d-\d\d$/.test(n.date) ? n.date : "", link: /^https:\/\/\S+$/.test(n.link) ? str(n.link, 300) : "" });
 const cleanMembers = list => (Array.isArray(list) ? list.slice(0, 100) : []).map(p => ({ id: str(p.id, 40), name: str(p.name, 40), uid: str(p.uid, 12), role: str(p.role, 10), level: str(p.level, 10), rank: str(p.rank, 30) }));
 
 // Banner ചിത്രം JSON-ൽ നിന്ന് മാറ്റി വേറെ URL ആയി കൊടുക്കുന്നു (database-ൽ മാറ്റമില്ല)
@@ -136,7 +140,8 @@ async function api(req, url, body, ip) {
   const now = Date.now(), route = req.method + " " + url.pathname;
   if (route === "GET /api/public") {
     const s = await readState();
-    return { ok: true, cfg: lightBanner(s.cfg), members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways.map(({ code, ...g }) => g) };
+    return { ok: true, cfg: lightBanner(s.cfg), members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways.map(({ code, ...g }) => g),
+      news: s.news || [], names: namesOf(s).map(({ id, text, reserved }) => ({ id, text, reserved })), nameOpt: s.nameOpt || {} };
   }
   // പേര് കൊടുത്താൽ മാത്രം code; ആര് എടുത്തു എന്ന് save ചെയ്യും
   const m = url.pathname.match(/^\/api\/gifts\/([\w-]+)\/claim$/);
@@ -150,6 +155,21 @@ async function api(req, url, body, ip) {
     const who = crypto.createHash("sha256").update(vid + "|" + name.toLowerCase() + "|" + instagram.toLowerCase()).digest("hex").slice(0, 24);
     await db.addClaim({ id: g.id + "_" + who, gift: g.title, name, instagram, time: now });
     return { ok: true, code: g.code };
+  }
+  // പേര് reserve ചെയ്യാനുള്ള request; admin approve ചെയ്താലേ reserved ആകൂ
+  const rn = url.pathname.match(/^\/api\/names\/([\w-]+)\/reserve$/);
+  if (rn && req.method === "POST") {
+    if (await limited("res:" + ip, 5, 3600000) || await limited("res:all", 100, 3600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
+    const name = str(body.name, 30), instagram = str(body.instagram, 31).replace(/^@/, "");
+    if (name.length < 2 || !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) throw bad(400, "പേര് / Instagram ID ശരിയല്ല");
+    if (body.consent !== true) throw bad(400, "സമ്മതം വേണം");
+    const n = namesOf(await readState()).find(x => x.id === rn[1] && !x.reserved);
+    if (!n) throw bad(404, "ഈ പേര് ലഭ്യമല്ല");
+    const id = "res_" + n.id;
+    if ((await db.listClaims()).some(x => x.id === id && now - x.time < 30 * 86400000)) throw bad(409, "ഈ പേരിന് request ഇതിനകം ഉണ്ട്");
+    await db.delClaim(id).catch(() => {});
+    await db.addClaim({ id, gift: n.text, name, instagram, time: now });
+    return { ok: true };
   }
   if (route === "POST /api/apply") {
     if (await limited("apply:" + ip, 5, 3600000) || await limited("apply:all", 200, 3600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
@@ -194,6 +214,21 @@ async function api(req, url, body, ip) {
       if (a === "delGift") s.giveaways = s.giveaways.filter(g => g.id !== body.id);
       if (a === "delApp") await db.delApp(str(body.id, 60));
       if (a === "delClaim") await db.delClaim(str(body.id, 80));
+      if (a === "saveNameOpt") s.nameOpt = { tag: str(body.tag, 6), style: str(body.style, 10) };
+      if (a === "addNews") { const n = cleanNews(body.news || {}); if (!n.title) throw bad(400, "തലക്കെട്ട് വേണം"); s.news = [{ id: crypto.randomUUID(), ...n }, ...(s.news || [])].slice(0, 40); }
+      if (a === "delNews") s.news = (s.news || []).filter(n => n.id !== body.id);
+      if (a === "addNames") {
+        const list = [...namesOf(s)];
+        for (const t of (Array.isArray(body.list) ? body.list : []).slice(0, 100)) { const text = str(t, 12); if (text && !list.some(x => x.text.toLowerCase() === text.toLowerCase())) list.push({ id: crypto.randomUUID(), text, reserved: false }); }
+        if (list.length > 300) throw bad(400, "300 പേരിൽ കൂടുതൽ പറ്റില്ല");
+        s.names = list;
+      }
+      if (a === "delName") { s.names = namesOf(s).filter(x => x.id !== body.id); await db.delClaim("res_" + str(body.id, 60)).catch(() => {}); }
+      if (a === "approveName" || a === "freeName") {
+        const id = str(body.id, 60), r = (await db.listClaims()).find(x => x.id === "res_" + id);
+        s.names = namesOf(s).map(x => x.id !== id ? x : a === "freeName" ? { id, text: x.text, reserved: false } : { id, text: x.text, reserved: true, by: r ? r.name + " @" + r.instagram : "" });
+        if (a === "approveName") await db.delClaim("res_" + id);
+      }
       let oldImg = "";
       if (a === "savePerson") {
         const p = body.person || {}, i = s.team.findIndex(x => x.id === p.id), old = s.team[i];
@@ -219,14 +254,14 @@ async function api(req, url, body, ip) {
         }
       }
       if (a === "delPerson") { oldImg = (s.team.find(x => x.id === body.id) || {}).img || ""; s.team = s.team.filter(x => x.id !== body.id); }
-      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "saveFest", "delFest"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
+      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
       if (oldImg) await db.delImg(oldImg).catch(e => console.error(e.message));
       const apps = [];
       for (const x of await db.listApps()) if (now - x.time > 30 * 86400000) await db.delApp(x.id); else apps.push(x);
       const claims = [];
       for (const x of await db.listClaims()) if (now - x.time > 30 * 86400000) await db.delClaim(x.id); else claims.push(x);
       claims.sort((x, y) => y.time - x.time);
-      return { ok: true, claims, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, apps: apps.sort((x, y) => y.time - x.time) };
+      return { ok: true, claims, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || {}, apps: apps.sort((x, y) => y.time - x.time) };
     });
   }
   throw bad(404, "Not found");
@@ -239,7 +274,7 @@ const hashes = ["index.html", "admin.html"].flatMap(f => [...fs.readFileSync(pat
 const CSP = `default-src 'none'; script-src 'self' ${hashes.join(" ")}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 // Google-ൽ കാണിക്കേണ്ട പ്രധാന address
 const SITE = "https://team-rexo.vercel.app";
-const FILES = { "/": "index.html", "/index.html": "index.html", "/admin": "admin.html", "/admin.html": "admin.html", "/about": "about.html", "/about/rx-flash": "founder.html", "/config.js": "config.js", "/themes.js": "themes.js" };
+const FILES = { "/": "index.html", "/index.html": "index.html", "/admin": "admin.html", "/admin.html": "admin.html", "/about": "about.html", "/about/rx-flash": "founder.html", "/giveaway": "giveaway.html", "/giveaway.js": "giveaway.js", "/config.js": "config.js", "/themes.js": "themes.js" };
 const imageCache = new Map();
 async function handler(req, res) {
   const headers = { "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "cache-control": "no-store", "content-security-policy": CSP,
@@ -274,7 +309,7 @@ async function handler(req, res) {
       // IndexNow (Bing) key file: the key is public by design
       if (url.pathname === "/758283ef8e2ff4caec6370e2c6b0122e.txt") return send(200, "text/plain", "758283ef8e2ff4caec6370e2c6b0122e");
       if (url.pathname === "/robots.txt") return send(200, "text/plain", `User-agent: *\nAllow: /\nDisallow: /api/admin\nDisallow: /api/login\n\nSitemap: ${SITE}/sitemap.xml\n`);
-      if (url.pathname === "/sitemap.xml") return send(200, "application/xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>${SITE}/about</loc></url>\n  <url><loc>${SITE}/about/rx-flash</loc></url>\n</urlset>\n`);
+      if (url.pathname === "/sitemap.xml") return send(200, "application/xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>${SITE}/about</loc></url>\n  <url><loc>${SITE}/about/rx-flash</loc></url>\n  <url><loc>${SITE}/giveaway</loc></url>\n</urlset>\n`);
       if (url.pathname === "/og.jpg") { res.writeHead(200, { ...headers, "content-type": "image/jpeg", "cache-control": "public, max-age=86400" }); return res.end(Buffer.from(OG_IMAGE, "base64")); }
       if (url.pathname === "/index.html") { res.writeHead(301, { ...headers, location: "/" }); return res.end(); }
       if (Object.hasOwn(ICONS, url.pathname)) { res.writeHead(200, { ...headers, "content-type": ICONS[url.pathname][0], "cache-control": "public, max-age=86400" }); return res.end(Buffer.from(ICONS[url.pathname][1], "base64")); }

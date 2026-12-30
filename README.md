@@ -21,6 +21,7 @@ The main site content is in Malayalam.
 | `server.js` | Node server: pages, API, SEO files |
 | `index.html` | Public website |
 | `about.html`, `founder.html` | About and founder pages |
+| `giveaway.html`, `giveaway.js` | Giveaways, news, name maker |
 | `admin.html` | Admin dashboard (marked noindex) |
 | `themes.js` | Festival themes and effects |
 | `config.js` | Default site content |

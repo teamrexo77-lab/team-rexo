@@ -266,6 +266,8 @@ async function handler(req, res) {
       // ---- Google-ന് വേണ്ടത് ----
       // Search Console "HTML file" verification (ഇത് ഒഴിവാക്കിയാൽ verification പോകും)
       if (url.pathname === "/google9c28fd699878867d.html") return send(200, "text/html", "google-site-verification: google9c28fd699878867d.html");
+      // IndexNow (Bing) key file: the key is public by design
+      if (url.pathname === "/758283ef8e2ff4caec6370e2c6b0122e.txt") return send(200, "text/plain", "758283ef8e2ff4caec6370e2c6b0122e");
       if (url.pathname === "/robots.txt") return send(200, "text/plain", `User-agent: *\nAllow: /\nDisallow: /api/admin\nDisallow: /api/login\n\nSitemap: ${SITE}/sitemap.xml\n`);
       if (url.pathname === "/sitemap.xml") return send(200, "application/xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n</urlset>\n`);
       if (url.pathname === "/og.jpg") { res.writeHead(200, { ...headers, "content-type": "image/jpeg", "cache-control": "public, max-age=86400" }); return res.end(Buffer.from(OG_IMAGE, "base64")); }

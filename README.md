@@ -1,0 +1,47 @@
+# TEAM REXO
+
+Website of **TEAM REXO**, a Free Fire guild from Idukki, Kerala. The site describes itself as Kerala's first website for a guild.
+
+**Live site:** https://team-rexo.vercel.app/
+
+## On the site
+
+- About the guild, its rules and joining requirements
+- Leaders, officers and players
+- Redeem code giveaways
+- Online application form with consent and Terms & Privacy
+- Festival themes, managed from a private admin dashboard
+
+The main site content is in Malayalam.
+
+## Project layout
+
+| File | Purpose |
+|---|---|
+| `server.js` | Node server: pages, API, SEO files |
+| `index.html` | Public website |
+| `admin.html` | Admin dashboard (marked noindex) |
+| `themes.js` | Festival themes and effects |
+| `config.js` | Default site content |
+| `vercel.json` | Vercel build and routing |
+
+## Running and deployment
+
+Requires Node.js 18 or later. There are no npm dependencies.
+
+```bash
+npm start
+```
+
+The server needs these environment variables. Set them in your hosting provider and never commit their values:
+
+- `ADMIN_USER`
+- `ADMIN_PASS` (at least 10 characters)
+- `ADMIN_TOTP` (optional, turns on two-factor login)
+- `SERVICE_ACCOUNT` (Firebase service account for Firestore; required on Vercel and Render)
+
+## Credits
+
+Designed and developed by [Rexo International](https://rexointernational.dpdns.org).
+
+TEAM REXO is a player guild and is not affiliated with Garena.

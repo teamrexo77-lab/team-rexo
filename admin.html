@@ -337,7 +337,7 @@ $("cldl").onclick=()=>{const q=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v
 $("clre").onclick=()=>call("load").then(()=>toast("Updated ✓")).catch(()=>toast("പറ്റിയില്ല"));
 // ---- Zone (/giveaway page) ----
 function showZone(r){
- $("o_tag").value=r.nameOpt?.tag||"";$("o_style").value=r.nameOpt?.style||"bold";
+ $("o_tag").value=r.nameOpt?.tag||"";$("o_style").value=r.nameOpt?.style||"caps";
  $("nlist").replaceChildren(...(r.news||[]).map(n=>{const d=el("div","","row"),a=el("div","","acts");d.append(el("h3",n.title),el("p",(n.kind==="soon"?"Upcoming":"Update")+(n.date?" · "+n.date:""),"mu"));a.append(btn("Delete",()=>call("delNews",{id:n.id}),true));d.append(a);return d}));
  const req=Object.fromEntries((r.claims||[]).filter(x=>x.id.startsWith("res_")).map(x=>[x.id.slice(4),x]));
  const list=[...(r.names||[])].sort((x,y)=>!!req[y.id]-!!req[x.id]);

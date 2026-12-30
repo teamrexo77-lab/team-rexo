@@ -50,7 +50,7 @@ const caps="ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ";
 const STYLES={plain:s=>s,bold:fancy(0x1D5D4,0x1D5EE,0x1D7EC),script:fancy(0x1D4D0,0x1D4EA),gothic:fancy(0x1D56C,0x1D586),wide:fancy(0xFF21,0xFF41,0xFF10),
  caps:s=>s.toLowerCase().replace(/[a-z]/g,c=>caps[c.charCodeAt(0)-97]),wings:s=>"꧁"+s+"꧂",blade:s=>"亗"+s+"亗"};
 function styles(){
- const typed=$("nm").value.trim(),o=data.nameOpt,first=STYLES[o.style]?o.style:"bold";
+ const typed=$("nm").value.trim(),o=data.nameOpt,first=STYLES[o.style]?o.style:"caps";
  const keys=[first,...Object.keys(STYLES).filter(k=>k!==first)];
  $("styles").replaceChildren(...(typed?keys.map(k=>{const full=(o.tag||"")+STYLES[k](typed),n=[...full].length,r=el("div","","row"),a=el("div",""),t=el("b",full);
   const info=el("span",n+"/12","tag");if(n>12)info.textContent=n+"/12 നീളം കൂടി";const b=btn("Copy",()=>copy(full));b.disabled=n>12;a.append(info,b);r.append(t,a);return r}):[]));
@@ -59,7 +59,7 @@ $("nm").oninput=styles;
 // ---- Name list ----
 function names(){
  const q=$("q").value.trim().toLowerCase(),list=data.names.filter(n=>n.text.toLowerCase().includes(q));
- $("namelist").replaceChildren(...(list.length?list.slice(0,shown).map(n=>{const r=el("div","","row"),a=el("div",""),full=(data.nameOpt.tag||"")+n.text;
+ $("namelist").replaceChildren(...(list.length?list.slice(0,shown).map(n=>{const r=el("div","","row"),a=el("div",""),full=(data.nameOpt.tag||"")+(STYLES[data.nameOpt.style]||STYLES.caps)(n.text);
   r.append(el("b",full),a);
   if(n.reserved){a.append(el("span","Reserved","tag"));return r}
   const send=async()=>{try{await post("/api/names/"+encodeURIComponent(n.id)+"/reserve",{name:who.name,instagram:who.instagram,consent:true});asked.add(n.id);names();toast("Request അയച്ചു. Admin നോക്കും.")}catch(x){toast(x.message)}};

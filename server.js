@@ -82,7 +82,7 @@ const serial = fn => (queue = queue.then(fn, fn));
 // ---------- security helpers ----------
 const sessions = new Map(), hits = new Map();
 // Login sessions database-ൽ സൂക്ഷിക്കുന്നു (server restart ആയാലും പോകില്ല). Token-ന്റെ hash മാത്രം; ADMIN_PASS മാറ്റിയാൽ എല്ലാം അസാധുവാകും.
-const SESSION_MS = 12 * 3600000;
+const SESSION_MS = 36500 * 86400000; // logout ചെയ്യുന്നതുവരെ (100 വർഷം)
 const sign = token => crypto.createHmac("sha256", ADMIN_PASS).update(token).digest("hex");
 let loading = null;
 const loadSessions = () => (!SERVERLESS && loading) || (loading = db.getSessions().then(o => { sessions.clear(); for (const [k, v] of Object.entries(o || {})) sessions.set(k, v); }).catch(e => { loading = null; throw e; }));
@@ -128,6 +128,8 @@ function cleanCfg(c = {}) {
 // /giveaway page: admin ഒന്നും ചേർത്തിട്ടില്ലെങ്കിൽ കാണിക്കുന്ന തുടക്ക പേരുകൾ
 const STARTER_NAMES = ["SHADOW","VIPER","BLAZE","PHANTOM","RAPTOR","VENOM","STORM","JOKER","HUNTER","REAPER","FALCON","TITAN"].map((text, i) => ({ id: "s" + i, text, reserved: false }));
 const namesOf = s => s.names || STARTER_NAMES;
+// പേരിന് മുന്നിൽ "ʀx" + കാണാത്ത space (U+3164)
+const NAME_OPT = { tag: "\u0280x\u3164", style: "caps" };
 const cleanNews = n => ({ kind: n.kind === "soon" ? "soon" : "update", title: str(n.title, 80), text: str(n.text, 600), date: /^\d{4}-\d\d-\d\d$/.test(n.date) ? n.date : "", link: /^https:\/\/\S+$/.test(n.link) ? str(n.link, 300) : "" });
 const cleanMembers = list => (Array.isArray(list) ? list.slice(0, 100) : []).map(p => ({ id: str(p.id, 40), name: str(p.name, 40), uid: str(p.uid, 12), role: str(p.role, 10), level: str(p.level, 10), rank: str(p.rank, 30) }));
 
@@ -141,7 +143,7 @@ async function api(req, url, body, ip) {
   if (route === "GET /api/public") {
     const s = await readState();
     return { ok: true, cfg: lightBanner(s.cfg), members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways.map(({ code, ...g }) => g),
-      news: s.news || [], names: namesOf(s).map(({ id, text, reserved }) => ({ id, text, reserved })), nameOpt: s.nameOpt || {} };
+      news: s.news || [], names: namesOf(s).map(({ id, text, reserved }) => ({ id, text, reserved })), nameOpt: s.nameOpt || NAME_OPT };
   }
   // പേര് കൊടുത്താൽ മാത്രം code; ആര് എടുത്തു എന്ന് save ചെയ്യും
   const m = url.pathname.match(/^\/api\/gifts\/([\w-]+)\/claim$/);
@@ -261,7 +263,7 @@ async function api(req, url, body, ip) {
       const claims = [];
       for (const x of await db.listClaims()) if (now - x.time > 30 * 86400000) await db.delClaim(x.id); else claims.push(x);
       claims.sort((x, y) => y.time - x.time);
-      return { ok: true, claims, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || {}, apps: apps.sort((x, y) => y.time - x.time) };
+      return { ok: true, claims, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || NAME_OPT, apps: apps.sort((x, y) => y.time - x.time) };
     });
   }
   throw bad(404, "Not found");

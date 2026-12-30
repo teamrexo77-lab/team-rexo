@@ -126,10 +126,18 @@ function cleanCfg(c = {}) {
   return o;
 }
 // /giveaway page: admin ഒന്നും ചേർത്തിട്ടില്ലെങ്കിൽ കാണിക്കുന്ന തുടക്ക പേരുകൾ
-const STARTER_NAMES = ["SHADOW","VIPER","BLAZE","PHANTOM","RAPTOR","VENOM","STORM","JOKER","HUNTER","REAPER","FALCON","TITAN"].map((text, i) => ({ id: "s" + i, text, reserved: false }));
+const STARTER_NAMES = "VENOM DRACO DEMON KING LEGEND DRAVEN KRATOS PHOENIX BLADE DARK VIPER CROW HUNTER DESTRO NEMESIS TRITON ACE ZEUS TITANIUM CRYPTIC MYSTIC HADES RAVEN DUKE PREDATOR GHOST VEIN ARCHON ECLIPSE CYCLONE INFERNO MAGNUS OMEGA ASTRA VORTEX ZEPHYR DREAD KAIZEN RENEGADE COBRA DRAGON RAGE ZENO KAIRO BRUTE ARES NINJA DEATH MAVERICK CRUSH TEMPEST BLAZE PRIME KRONOS NEON VANISH CHAOS RIOT TOXIC MORTIS ALPHA CRIMSON BRIMSTONE NOCTIS DUSK AZURE KNIGHT WARLOCK METEOR PULSE GLITCH CORE BRONX VANGUARD REVENANT ORACLE DYNASTY EMPEROR COMMANDO GRIM WICKED BANDIT MASTER REVOLT KILLUA AKUMA RYU KENJI ZORO TITAN AEGIS BLITZ HAVOC PHANTOM SPECTER FURY RAZE VOLT THUNDER REAPER WRAITH NOVA COMET EMBER CINDER ZENITH NADIR ORION ATLAS WARDEN RANGER ROGUE RONIN CIPHER ENIGMA APEX ONYX TALON FANG VALOR VIGOR BOLT SURGE SAVAGE REBEL".split(" ").map((text, i) => ({ id: "s" + i, text, reserved: false }));
 const namesOf = s => s.names || STARTER_NAMES;
 // പേരിന് മുന്നിൽ "ʀx" + കാണാത്ത space (U+3164)
 const NAME_OPT = { tag: "\u0280x\u3164", style: "caps" };
+// small caps / fancy അക്ഷരങ്ങൾ സാധാരണ A-Z ആക്കുന്നു
+const SMALL = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
+const plain = t => [...String(t ?? "").normalize("NFKD")].map(c => { const i = SMALL.indexOf(c); return i >= 0 ? String.fromCharCode(65 + i) : c === "ғ" ? "F" : c; }).join("").toUpperCase();
+// Guild player-മാരുടെ പേരുകൾ (RX ഒഴിവാക്കി) list-ൽ കാണിക്കില്ല
+const nameKey = t => plain(t).replace(/^\s*RX[\s\u3164\u1160_.|-]+/, "").replace(/[^A-Z0-9]/g, "");
+const DEFAULT_PLAYERS = new Function("window", fs.readFileSync(path.join(__dirname, "config.js"), "utf8") + ";return window.PLAYERS")({});
+const playerKeys = s => new Set([...(s.members || DEFAULT_PLAYERS), ...s.team].map(p => nameKey(p.name)).filter(Boolean));
+const openNames = s => { const k = playerKeys(s); return namesOf(s).filter(n => !k.has(nameKey(n.text))); };
 const cleanNews = n => ({ kind: n.kind === "soon" ? "soon" : "update", title: str(n.title, 80), text: str(n.text, 600), date: /^\d{4}-\d\d-\d\d$/.test(n.date) ? n.date : "", link: /^https:\/\/\S+$/.test(n.link) ? str(n.link, 300) : "" });
 const cleanMembers = list => (Array.isArray(list) ? list.slice(0, 100) : []).map(p => ({ id: str(p.id, 40), name: str(p.name, 40), uid: str(p.uid, 12), role: str(p.role, 10), level: str(p.level, 10), rank: str(p.rank, 30) }));
 
@@ -143,7 +151,8 @@ async function api(req, url, body, ip) {
   if (route === "GET /api/public") {
     const s = await readState();
     return { ok: true, cfg: lightBanner(s.cfg), members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways.map(({ code, ...g }) => g),
-      news: s.news || [], names: namesOf(s).map(({ id, text, reserved }) => ({ id, text, reserved })), nameOpt: s.nameOpt || NAME_OPT };
+      news: s.news || [], names: openNames(s).map(({ id, text, reserved }) => ({ id, text, reserved })), nameOpt: s.nameOpt || NAME_OPT,
+      taken: [...playerKeys(s)], zoneBanner: s.zoneBanner || "" };
   }
   // പേര് കൊടുത്താൽ മാത്രം code; ആര് എടുത്തു എന്ന് save ചെയ്യും
   const m = url.pathname.match(/^\/api\/gifts\/([\w-]+)\/claim$/);
@@ -158,20 +167,26 @@ async function api(req, url, body, ip) {
     await db.addClaim({ id: g.id + "_" + who, gift: g.title, name, instagram, time: now });
     return { ok: true, code: g.code };
   }
-  // പേര് reserve ചെയ്യാനുള്ള request; admin approve ചെയ്താലേ reserved ആകൂ
+  // Reserve ചെയ്താൽ ഉടൻ reserved; ആര് എന്നത് claims-ൽ മാത്രം (30 ദിവസം), admin-ന് release ചെയ്യാം
   const rn = url.pathname.match(/^\/api\/names\/([\w-]+)\/reserve$/);
   if (rn && req.method === "POST") {
     if (await limited("res:" + ip, 5, 3600000) || await limited("res:all", 100, 3600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
     const name = str(body.name, 30), instagram = str(body.instagram, 31).replace(/^@/, "");
     if (name.length < 2 || !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) throw bad(400, "പേര് / Instagram ID ശരിയല്ല");
     if (body.consent !== true) throw bad(400, "സമ്മതം വേണം");
-    const n = namesOf(await readState()).find(x => x.id === rn[1] && !x.reserved);
-    if (!n) throw bad(404, "ഈ പേര് ലഭ്യമല്ല");
-    const id = "res_" + n.id;
-    if ((await db.listClaims()).some(x => x.id === id && now - x.time < 30 * 86400000)) throw bad(409, "ഈ പേരിന് request ഇതിനകം ഉണ്ട്");
-    await db.delClaim(id).catch(() => {});
-    await db.addClaim({ id, gift: n.text, name, instagram, time: now });
-    return { ok: true };
+    return serial(async () => {
+      const s = structuredClone(await readState(SERVERLESS)), list = [...namesOf(s)];
+      const i = list.findIndex(x => x.id === rn[1] && !x.reserved), n = list[i];
+      if (!n || playerKeys(s).has(nameKey(n.text))) throw bad(404, "ഈ പേര് ലഭ്യമല്ല");
+      // ഒരേ സമയം രണ്ടുപേർ ഞെക്കിയാലും ഒരാൾക്ക് മാത്രം
+      if (await db.bump(`res-${n.id}-${n.v || 0}`) > 1) throw bad(409, "ഈ പേര് ഇപ്പോൾ reserve ആയി");
+      const id = "res_" + n.id;
+      await db.delClaim(id).catch(() => {});
+      await db.addClaim({ id, gift: n.text, name, instagram, time: now });
+      list[i] = { ...n, reserved: true }; s.names = list;
+      await db.setState(s); cached = s; cachedAt = Date.now();
+      return { ok: true };
+    });
   }
   if (route === "POST /api/apply") {
     if (await limited("apply:" + ip, 5, 3600000) || await limited("apply:all", 200, 3600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
@@ -221,15 +236,15 @@ async function api(req, url, body, ip) {
       if (a === "delNews") s.news = (s.news || []).filter(n => n.id !== body.id);
       if (a === "addNames") {
         const list = [...namesOf(s)];
-        for (const t of (Array.isArray(body.list) ? body.list : []).slice(0, 100)) { const text = str(t, 12); if (text && !list.some(x => x.text.toLowerCase() === text.toLowerCase())) list.push({ id: crypto.randomUUID(), text, reserved: false }); }
+        for (const t of (Array.isArray(body.list) ? body.list : []).slice(0, 150)) { const text = plain(str(t, 30)).replace(/^\s*(\d+\.)?\s*/, "").trim().slice(0, 12); if (text && !list.some(x => plain(x.text) === text)) list.push({ id: crypto.randomUUID(), text, reserved: false }); }
         if (list.length > 300) throw bad(400, "300 പേരിൽ കൂടുതൽ പറ്റില്ല");
         s.names = list;
       }
       if (a === "delName") { s.names = namesOf(s).filter(x => x.id !== body.id); await db.delClaim("res_" + str(body.id, 60)).catch(() => {}); }
       if (a === "approveName" || a === "freeName") {
-        const id = str(body.id, 60), r = (await db.listClaims()).find(x => x.id === "res_" + id);
-        s.names = namesOf(s).map(x => x.id !== id ? x : a === "freeName" ? { id, text: x.text, reserved: false } : { id, text: x.text, reserved: true, by: r ? r.name + " @" + r.instagram : "" });
-        if (a === "approveName") await db.delClaim("res_" + id);
+        const id = str(body.id, 60);
+        s.names = namesOf(s).map(x => x.id !== id ? x : a === "freeName" ? { id, text: x.text, reserved: false, v: (x.v || 0) + 1 } : { ...x, reserved: true });
+        if (a === "freeName") await db.delClaim("res_" + id).catch(() => {});
       }
       let oldImg = "";
       if (a === "savePerson") {
@@ -255,15 +270,23 @@ async function api(req, url, body, ip) {
           await db.setImg(s.fest[theme], body.photo);
         }
       }
+      if (a === "saveZoneBanner" || a === "delZoneBanner") {
+        oldImg = s.zoneBanner || ""; s.zoneBanner = "";
+        if (a === "saveZoneBanner") {
+          if (!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(body.photo || "") || body.photo.length > 700000) throw bad(400, "ചിത്രം ശരിയല്ല");
+          s.zoneBanner = crypto.randomUUID();
+          await db.setImg(s.zoneBanner, body.photo);
+        }
+      }
       if (a === "delPerson") { oldImg = (s.team.find(x => x.id === body.id) || {}).img || ""; s.team = s.team.filter(x => x.id !== body.id); }
-      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
+      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName", "saveZoneBanner", "delZoneBanner"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
       if (oldImg) await db.delImg(oldImg).catch(e => console.error(e.message));
       const apps = [];
       for (const x of await db.listApps()) if (now - x.time > 30 * 86400000) await db.delApp(x.id); else apps.push(x);
       const claims = [];
       for (const x of await db.listClaims()) if (now - x.time > 30 * 86400000) await db.delClaim(x.id); else claims.push(x);
       claims.sort((x, y) => y.time - x.time);
-      return { ok: true, claims, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || NAME_OPT, apps: apps.sort((x, y) => y.time - x.time) };
+      return { ok: true, claims, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || NAME_OPT, zoneBanner: s.zoneBanner || "", apps: apps.sort((x, y) => y.time - x.time) };
     });
   }
   throw bad(404, "Not found");
@@ -287,7 +310,7 @@ async function handler(req, res) {
     const img = req.method === "GET" && url.pathname.match(/^\/img\/([\w-]+)$/);
     if (img) {
       // team-ൽ ഉള്ള ചിത്രങ്ങൾ മാത്രം കൊടുക്കും
-      const id = img[1], has = s => s.team.some(p => p.img === id) || Object.values(s.fest || {}).includes(id);
+      const id = img[1], has = s => s.team.some(p => p.img === id) || Object.values(s.fest || {}).includes(id) || s.zoneBanner === id;
       const banner = async fresh => { const c = (await readState(fresh)).cfg; return c?.bannerImage && bannerId(c) === id ? c.bannerImage : ""; };
       const data = (id.startsWith("banner-") && (await banner() || (SERVERLESS && await banner(true)))) || (has(await readState()) || (SERVERLESS && has(await readState(true)))) && (imageCache.get(id) || await db.getImg(id));
       if (!data) return send(404, "text/plain", "Not found");

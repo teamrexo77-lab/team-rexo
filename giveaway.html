@@ -38,6 +38,11 @@ dialog::backdrop{background:#000b}dialog[open]{animation:in .3s both}
 footer{text-align:center;color:var(--mu)}footer a{color:var(--gold)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--bone);color:var(--ink);padding:9px 20px;border-radius:30px;z-index:9;animation:in .25s both}
 header>*,.card,.row{animation:in .5s both}
+#zb{display:block;width:100%;border-radius:14px;border:1px solid var(--gold);animation:in .7s both}
+.wide{width:100%;margin-top:10px}.big{display:block;font-size:34px;color:var(--gold)}.made{text-align:center;animation:burst .6s cubic-bezier(.2,1.6,.4,1) both}
+.lock{user-select:none;-webkit-user-select:none}.pop{animation:burst .5s cubic-bezier(.2,1.8,.4,1) both}.btn.ok{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.row.own b{color:var(--gold)}.row.won{animation:won 1.1s both}
+@keyframes burst{from{opacity:0;transform:scale(.5)}}@keyframes won{0%{background:#e3b66066;transform:scale(1.05)}100%{background:transparent}}
 @keyframes in{from{opacity:0;transform:translateY(16px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
@@ -46,13 +51,12 @@ header>*,.card,.row{animation:in .5s both}
 <nav aria-label="Sections"><a href="/">← Home</a><a href="#gifts-s">Giveaway</a><a href="#soon">Upcoming</a><a href="#updates">Updates</a><a href="#maker">Name maker</a><a href="#names">Names</a></nav>
 <main>
 <header><h1>Rexo Zone</h1><p class="mu">Giveaway, പുതിയ കാര്യങ്ങൾ, Free Fire updates, പേരുകൾ.</p></header>
-<section id="gifts-s"><h2>Giveaway</h2><div id="gifts"></div><p class="mu">Game password, OTP ആർക്കും കൊടുക്കരുത്.</p></section>
+<section id="gifts-s"><h2>Giveaway</h2><img id="zb" alt="TEAM REXO giveaway banner" hidden><div id="gifts"></div><p class="mu">Game password, OTP ആർക്കും കൊടുക്കരുത്.</p></section>
 <section id="soon"><h2>Upcoming</h2><div id="soonlist"></div></section>
 <section id="updates"><h2>Game updates</h2><div id="newslist"></div></section>
-<section id="maker"><h2>Name maker</h2><p class="mu">English അക്ഷരത്തിൽ പേര് type ചെയ്യൂ. ഇഷ്ടമുള്ള style copy ചെയ്യൂ.</p>
- <label for="nm" hidden>Name</label><input id="nm" maxlength="12" placeholder="Your name" autocomplete="off"><div id="styles"></div>
- <p class="mu">Free Fire പേരിന് 12 characters വരെ. ചില symbols game സ്വീകരിക്കണമെന്നില്ല.</p></section>
-<section id="names"><h2>Names</h2><p class="mu">Reserved അല്ലാത്ത പേര് copy ചെയ്യാം, reserve ചെയ്യാൻ ചോദിക്കാം. Game-ൽ ആ പേര് ഒഴിവുണ്ടോ എന്ന് ഇത് പറയുന്നില്ല.</p>
+<section id="maker"><h2>Name maker</h2><p class="mu">English-ൽ പേര് type ചെയ്ത് Create ഞെക്കൂ.</p>
+ <form id="mf"><input id="nm" maxlength="12" placeholder="Your name" aria-label="Name" autocomplete="off" required><button class="btn wide">Create</button></form><div id="result" aria-live="polite"></div></section>
+<section id="names"><h2>Names</h2><p class="mu">Reserve ചെയ്താൽ Copy button വരും. Game-ൽ ആ പേര് ഒഴിവുണ്ടോ എന്ന് ഇത് പറയുന്നില്ല.</p>
  <input id="q" type="search" placeholder="പേര് search ചെയ്യൂ" aria-label="Search names"><div id="namelist"></div><button class="btn ghost" id="more" hidden>കൂടുതൽ കാണിക്കൂ</button></section>
 </main>
 <footer><b>TEAM REXO</b> · Idukki, Kerala<br><a href="/about">About</a> · <a href="/">Home</a></footer>

@@ -44,16 +44,16 @@ document.head.append(css);
 // ---------- background effects (canvas) ----------
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],TAU=Math.PI*2;
 let raf=0;
-function run(name,colors,box){
+function run(name,colors,box,k){
  cancelAnimationFrame(raf);box.replaceChildren();
- if(!name||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+ if(!name||!k||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
  const c=document.createElement("canvas"),x=c.getContext("2d");box.append(c);
  let W,H,parts=[],rockets=[],last=0,next=0;
  const size=()=>{const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)};
  size();let sw=innerWidth,sh=innerHeight;
  const fireworks=name==="diwali"||name==="newyear";
  const flake=anywhere=>({x:rnd(0,W),y:anywhere?rnd(0,H):name==="independence"?H+20:-20,r:rnd(.5,1),v:rnd(30,80),a:rnd(0,TAU),s:rnd(-2,2),p:rnd(0,TAU),c:pick(colors)});
- const count=Math.round(Math.min(90,Math.max(36,W/11)));
+ const count=Math.round(Math.min(90,Math.max(36,W/11))*k);
  if(!fireworks&&name!=="holi")for(let i=0;i<count;i++)parts.push(flake(true));
  const dot=(px,py,r)=>{x.beginPath();x.arc(px,py,r,0,TAU);x.fill()};
  const oval=(rx,ry)=>{x.beginPath();x.ellipse(0,0,rx,ry,0,0,TAU);x.fill()};
@@ -65,7 +65,7 @@ function run(name,colors,box){
   independence:p=>{x.rotate(p.a);x.scale(1,Math.cos(p.p));x.fillRect(-p.r*5,-p.r*3,p.r*10,p.r*6)}
  };
  function burst(bx,by){
-  const col=pick(colors),n=W<600?46:70,sp=rnd(120,230);
+  const col=pick(colors),n=Math.round((W<600?46:70)*(.5+.5*k)),sp=rnd(120,230);
   for(let i=0;i<n;i++){const a=i*TAU/n+rnd(-.05,.05),v=sp*(i%3?1:.55)*rnd(.85,1.1);parts.push({x:bx,y:by,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,c:i%9?col:"#fff"})}
  }
  function step(ts){
@@ -75,14 +75,14 @@ function run(name,colors,box){
   const dt=Math.min((ts-(last||ts))/1000,.05);last=ts;
   if(fireworks){
    x.globalCompositeOperation="destination-out";x.fillStyle="rgba(0,0,0,.2)";x.fillRect(0,0,W,H);x.globalCompositeOperation="source-over";
-   if(ts>next){next=ts+rnd(450,1100);rockets.push({x:rnd(W*.1,W*.9),y:H,to:rnd(H*.12,H*.5)})}
+   if(ts>next){next=ts+rnd(450,1100)/k;rockets.push({x:rnd(W*.1,W*.9),y:H,to:rnd(H*.12,H*.5)})}
    rockets=rockets.filter(r=>{r.y-=H*.95*dt;x.fillStyle="#ffe7a8";dot(r.x+rnd(-1,1),r.y,2.4);if(r.y>r.to)return true;burst(r.x,r.y);return false});
    parts=parts.filter(p=>{p.vx*=1-1.7*dt;p.vy=p.vy*(1-1.7*dt)+95*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt*.62;x.globalAlpha=Math.max(p.life,0);x.fillStyle=p.c;dot(p.x,p.y,2.2);return p.life>0});
    x.globalAlpha=1;return;
   }
   x.clearRect(0,0,W,H);
   if(name==="holi"){
-   if(ts>next){next=ts+rnd(350,800);const bx=rnd(0,W),by=rnd(0,H),col=pick(colors);parts.push({x:bx,y:by,c:col,t:0,d:Array.from({length:34},()=>{const a=rnd(0,TAU),q=Math.pow(Math.random(),.6)*rnd(45,110);return[Math.cos(a)*q,Math.sin(a)*q,rnd(2,11)]})})}
+   if(ts>next){next=ts+rnd(350,800)/k;const bx=rnd(0,W),by=rnd(0,H),col=pick(colors);parts.push({x:bx,y:by,c:col,t:0,d:Array.from({length:34},()=>{const a=rnd(0,TAU),q=Math.pow(Math.random(),.6)*rnd(45,110);return[Math.cos(a)*q,Math.sin(a)*q,rnd(2,11)]})})}
    parts=parts.filter(p=>{p.t+=dt;const grow=1-Math.pow(1-Math.min(p.t/.5,1),3);x.globalAlpha=.6*Math.max(1-p.t/2.4,0);x.fillStyle=p.c;p.d.forEach(([dx,dy,r])=>dot(p.x+dx*grow,p.y+dy*grow+p.t*p.t*6,r*grow));return p.t<2.4});
    x.globalAlpha=1;return;
   }
@@ -101,11 +101,14 @@ function run(name,colors,box){
 const el=(t,text,c)=>{const e=document.createElement(t);e.textContent=text||"";if(c)e.className=c;return e};
 let shown,shownFx;
 // name: theme; image: admin upload ചെയ്ത ആശംസാ ചിത്രം (ഉണ്ടെങ്കിൽ എഴുത്തിന് പകരം അത് കാണിക്കും)
-window.setTheme=(name,image="")=>{
- const key=name+"|"+image;if(key===shown)return;shown=key;
+// levels: {fire, other} = 0–100 (admin). പടക്കം default 40, ബാക്കി 100
+const level=(v,d)=>(v===undefined||v===""||isNaN(v)?d:Math.min(100,Math.max(0,+v)))/100;
+window.setTheme=(name,image="",levels={})=>{
+ const k=name==="diwali"||name==="newyear"?level(levels.fire,40):level(levels.other,100);
+ const key=name+"|"+image+"|"+k;if(key===shown)return;shown=key;
  const t=T[name],fx=document.getElementById("fx"),box=document.getElementById("fest");
  if(t)document.documentElement.dataset.theme=name;else delete document.documentElement.dataset.theme;
- if(name!==shownFx){shownFx=name;run(t&&name,t&&t[2],fx)}
+ if(name+k!==shownFx){shownFx=name+k;run(t&&name,t&&t[2],fx,k)}
  box.hidden=!t;box.replaceChildren();box.classList.toggle("has-img",!!image);if(!t)return;
  const bulbs=el("div","","bulbs"),colors=["#ff3b3b","#ffd23f","#3bff7a","#3bc8ff","#ff6bd6"];
  for(let i=0;i<12;i++){const b=el("i");b.style.color=colors[i%5];b.style.animationDelay=(i%3)*.4+"s";bulbs.append(b)}

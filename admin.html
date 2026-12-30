@@ -210,6 +210,11 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
 <div id="tabs" role="tablist"></div>
  <section><p class="mu" id="mode"></p><h2>Site <em>വിവരങ്ങൾ</em></h2><form id="sf"><label for="c_theme">Theme (festival)</label><select id="c_theme" style="width:100%;padding:12px;background:var(--panel);color:var(--bone);border:1px solid var(--line);font:inherit">
 <option value="normal">Normal</option><option value="christmas">Christmas</option><option value="onam">Onam</option><option value="vishu">Vishu</option><option value="eid">Eid</option><option value="diwali">Diwali</option><option value="holi">Holi</option><option value="independence">Independence Day</option><option value="newyear">New Year</option></select>
+<label for="c_fxFire">🎆 പടക്കം (Diwali / New Year): <b id="v_fxFire"></b></label>
+<input type="range" id="c_fxFire" min="0" max="100" step="10" style="width:100%;accent-color:var(--red)">
+<label for="c_fxOther">❄️ മറ്റ് effects (മഞ്ഞ്, പൂക്കൾ തുടങ്ങിയവ): <b id="v_fxOther"></b></label>
+<input type="range" id="c_fxOther" min="0" max="100" step="10" style="width:100%;accent-color:var(--red)">
+<p class="mu">0 = effect ഇല്ല. മാറ്റിയ ശേഷം Save site ഞെക്കൂ.</p>
 <label for="wfile">Festival wishes ചിത്രം (മുകളിൽ തിരഞ്ഞെടുത്ത theme-ന്)</label>
 <p class="mu" id="wnote"></p>
 <input type="file" id="wfile" accept="image/*">
@@ -280,7 +285,10 @@ function hold(b,fn){
 function btn(text,fn,danger){const b=el("button",text,"btn"+(danger?"":" ghost"));b.type="button";
  if(danger)hold(b,fn);else b.onclick=async()=>{try{await fn()}catch(e){toast("പറ്റിയില്ല: "+(e.code||e.message))}};return b}
 hold($("bdel"),async()=>{bannerImage="";$("bfile").value="";preview();toast("Save site ഞെക്കൂ")});
-function showCfg(c){bannerImage=c.bannerImage||"";preview();setTheme(c.theme||"normal");$("c_theme").value=c.theme||"normal";showWish();Object.keys(L).forEach(k=>$("c_"+k).value=c[k]??"")}
+const FX={fxFire:40,fxOther:100};
+const fxLabel=k=>$("v_"+k).textContent=+$("c_"+k).value?$("c_"+k).value+"%":"Off";
+Object.keys(FX).forEach(k=>$("c_"+k).oninput=()=>fxLabel(k));
+function showCfg(c){Object.keys(FX).forEach(k=>{$("c_"+k).value=c[k]===undefined||c[k]===""?FX[k]:c[k];fxLabel(k)});bannerImage=c.bannerImage||"";preview();setTheme(c.theme||"normal");$("c_theme").value=c.theme||"normal";showWish();Object.keys(L).forEach(k=>$("c_"+k).value=c[k]??"")}
 const saveMembers=list=>call("saveMembers",{members:list});
 function showPlayers(){$("plist").replaceChildren(...players.map(p=>{const r=el("div","","row"),a=el("div","","acts");
  a.append(btn("Edit",()=>{editing=p.id;Object.keys(P).forEach(k=>$("p_"+k).value=p[k]||(k==="role"?"Member":""));$("pf").scrollIntoView()}),btn("Delete",()=>saveMembers(players.filter(x=>x.id!==p.id)),true));
@@ -369,7 +377,7 @@ $("gf").onsubmit=async e=>{e.preventDefault();
  if(ends<=opens||ends<=Date.now())return toast("അവസാനിക്കുന്ന സമയം ശരിയല്ല");
  try{await call("addGift",{gift:{title:$("g_title").value.trim(),info:$("g_info").value.trim(),code:$("g_code").value.trim(),opens,ends}});e.target.reset();toast("Giveaway posted ✓")}catch(x){toast("Post ആയില്ല")}};
 const val=(pre,keys)=>Object.fromEntries(Object.keys(keys).map(k=>[k,$(pre+k).value.trim()]));
-$("sf").onsubmit=async e=>{e.preventDefault();try{await call("saveCfg",{cfg:{...val("c_",L),theme:$("c_theme").value,bannerImage}});toast("Saved ✓")}catch(x){toast("Save ആയില്ല")}};
+$("sf").onsubmit=async e=>{e.preventDefault();try{await call("saveCfg",{cfg:{...val("c_",L),theme:$("c_theme").value,bannerImage,fxFire:$("c_fxFire").value,fxOther:$("c_fxOther").value}});toast("Saved ✓")}catch(x){toast("Save ആയില്ല")}};
 $("pf").onsubmit=async e=>{e.preventDefault();const p=val("p_",P),list=editing?players.map(x=>x.id===editing?{...p,id:editing}:x):[...players,{...p,id:"p"+Date.now()}];
  try{await saveMembers(list);e.target.reset();toast("Saved ✓")}catch(x){toast("Save ആയില്ല")}};
 $("pf").onreset=()=>editing=null;

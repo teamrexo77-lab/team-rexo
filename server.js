@@ -117,7 +117,7 @@ if (ADMIN_TOTP && totpKey(ADMIN_TOTP).length < 10) { console.error("ADMIN_TOTP i
 if (!ADMIN_TOTP) console.log("2FA is OFF. To turn it on, set ADMIN_TOTP to a 32-character key (A-Z, 2-7) and add the same key to an authenticator app.");
 
 // ---------- input cleaning ----------
-const CFG = ["theme","bannerTitle","bannerText","bannerLink","bannerImage","ticker","leader","instagram","members","honor","points","level","guildId","glory","war","aboutLine","about","rules","gsc"];
+const CFG = ["theme","bannerTitle","bannerText","bannerLink","bannerImage","ticker","leader","instagram","members","honor","points","level","guildId","glory","war","aboutLine","about","rules","gsc","fxFire","fxOther"];
 const THEMES = ["christmas","onam","vishu","eid","diwali","holi","independence","newyear"];
 function cleanCfg(c = {}) {
   const o = {}; for (const k of CFG) if (c[k] !== undefined) o[k] = str(c[k], k === "bannerImage" ? 600000 : 3000);

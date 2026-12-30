@@ -32,7 +32,7 @@
 <meta name="claude:search" content="Website for the TEAM REXO game guild with an animated typographic home screen, guild story, joining requirements, players list, FAQ, and a membership application form with terms and consent. Black, ivory, red and gold.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:ital,wght@1,500;1,800&family=DM+Sans:wght@400;500;700&family=Manjari:wght@400;700&family=Rubik+Glitch&family=Monoton&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Playfair+Display:ital,wght@1,500;1,800&family=DM+Sans:wght@400;500;700&family=Manjari:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#0b0a0c;--panel:#151317;--bone:#f4efe6;--red:#c1182f;--gold:#e3b660;--mu:#b5aea3;--line:#f4efe624;--d:Anton,Manjari,Impact,sans-serif;--s:'Playfair Display',Manjari,Georgia,serif}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -201,33 +201,6 @@ nav.open #menu i:nth-child(1){transform:translateY(8px) rotate(45deg)}nav.open #
  nav>div a{margin:0;padding:15px 2px;font-size:18px;border-bottom:1px solid var(--line)}
  nav>div a.j{margin-top:12px;border:0;background:var(--red);color:var(--bone);text-align:center;font-weight:700}
 }
-/* ===== extra motion layer ===== */
-#intro{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;animation:introout .7s 1.9s cubic-bezier(.7,0,.2,1) forwards;background:var(--ink)}
-#intro b{font:400 clamp(54px,19vw,170px)/1.1 'Rubik Glitch',Anton,sans-serif;display:flex}#intro b i{font-style:normal;animation:slam .55s cubic-bezier(.2,1.7,.4,1) both;animation-delay:calc(var(--i)*.09s)}
-#intro b i.sp{width:.25em}#intro b+b{color:var(--red)}
-#intro small{font:400 clamp(20px,6vw,34px) Monoton,cursive;color:var(--gold);letter-spacing:.2em;animation:up .6s 1s both}
-#intro u{width:min(70vw,420px);height:4px;margin-top:22px;background:linear-gradient(90deg,var(--red),var(--gold));transform-origin:left;animation:load 1.8s ease both}
-@keyframes introout{to{clip-path:inset(0 0 100% 0);visibility:hidden}}
-@keyframes slam{from{opacity:0;transform:scale(4) rotate(20deg);filter:blur(12px)}}
-@keyframes load{from{transform:scaleX(0)}}
-.hero{position:relative;overflow:hidden;isolation:isolate}
-#embers{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-.hero::before{content:"";position:absolute;inset:-40%;z-index:-2;background:conic-gradient(from 0deg,transparent 0 8%,#c1182f2e 14%,transparent 22% 48%,#e3b66024 56%,transparent 66%);animation:spin 18s linear infinite}
-@keyframes spin{to{transform:rotate(1turn)}}
-h1{position:relative}h1.glitch .w{animation:glitch .45s steps(2) both}
-@keyframes glitch{0%,100%{transform:none;text-shadow:none}20%{transform:translate(-6px,2px) skewX(8deg);text-shadow:5px 0 var(--red),-5px 0 #35d6e8}50%{transform:translate(6px,-2px) skewX(-10deg);text-shadow:-6px 0 var(--red),6px 0 #35d6e8}80%{transform:translate(-3px,0)}}
-.spin-words{font:400 clamp(24px,8vw,48px)/1.6 Monoton,cursive;color:var(--gold);height:1.6em;overflow:hidden;margin-top:6px;text-shadow:0 0 18px var(--red)}
-.spin-words span{display:block;animation:roll 8s cubic-bezier(.7,0,.2,1) infinite}
-@keyframes roll{0%,20%{transform:none}25%,45%{transform:translateY(-100%)}50%,70%{transform:translateY(-200%)}75%,95%{transform:translateY(-300%)}100%{transform:translateY(-400%)}}
-.shout{overflow:hidden;white-space:nowrap;padding:14px 0;font:400 clamp(46px,15vw,130px)/1.25 'Rubik Glitch',Anton,sans-serif;color:transparent;-webkit-text-stroke:1.5px var(--gold);user-select:none}
-.shout span{display:inline-block;animation:slide 14s linear infinite}.shout span:nth-child(odd){color:var(--red);-webkit-text-stroke:0}
-h2::before{content:"";display:block;width:0;height:6px;margin-bottom:12px;background:linear-gradient(90deg,var(--red),var(--gold));transition:width 1s .2s cubic-bezier(.7,0,.2,1)}
-.rv.in h2::before{width:110px}.ah h2::before{display:none}
-.tilt{transition:transform .25s ease,box-shadow .25s ease;transform-style:preserve-3d;will-change:transform}
-.btn{position:relative;overflow:hidden}.btn::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,#fff6,transparent);transform:skewX(-20deg);animation:shine 3.2s ease-in-out infinite}
-@keyframes shine{55%,100%{left:130%}}
-.spark{position:fixed;width:8px;height:8px;border-radius:2px;pointer-events:none;z-index:50}
-@media(prefers-reduced-motion:reduce){#intro,#embers,.spark{display:none!important}.hero::before,.spin-words span,.shout span,.btn::after,h1.glitch .w{animation:none!important}}
 </style>
 </head>
 <body>
@@ -367,7 +340,7 @@ let gifts=[];const opened={};
 let who=null,pending=null,fresh="";
 try{who=JSON.parse(localStorage.getItem("rexo-who"))}catch(e){}
 async function reveal(g,m){
- try{const d=await(await fetch("/api/gifts/"+encodeURIComponent(g.id)+"/claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:who.name,instagram:who.instagram,vid:who.vid,consent:true})})).json();if(!d.ok)throw 0;opened[g.id]=d.code;fresh=g.id;renderGifts();fresh="";window.party&&party()}catch(e){m.textContent="Code ഇപ്പോൾ ലഭ്യമല്ല. കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ."}
+ try{const d=await(await fetch("/api/gifts/"+encodeURIComponent(g.id)+"/claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:who.name,instagram:who.instagram,vid:who.vid,consent:true})})).json();if(!d.ok)throw 0;opened[g.id]=d.code;fresh=g.id;renderGifts();fresh=""}catch(e){m.textContent="Code ഇപ്പോൾ ലഭ്യമല്ല. കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ."}
 }
 $("wclose").onclick=()=>$("who").close();
 $("wf").onsubmit=e=>{e.preventDefault();
@@ -409,7 +382,7 @@ function banner(){
 }
 function apply(){
  banner();setTimeout(()=>window.words&&words());
- setTheme(cfg.theme,fest[cfg.theme]?"/img/"+encodeURIComponent(fest[cfg.theme]):"");
+ setTheme(cfg.theme,fest[cfg.theme]?"/img/"+encodeURIComponent(fest[cfg.theme]):"",{fire:cfg.fxFire,other:cfg.fxOther});
  document.querySelectorAll("[data-k]").forEach(e=>e.textContent=cfg[e.dataset.k]??"");
  $("ol").replaceChildren(...String(cfg.rules).split("\n").filter(r=>r.trim()).map(r=>el("li",r)));
  const ig=String(cfg.instagram).replace(/[^A-Za-z0-9._]/g,"");
@@ -492,43 +465,6 @@ const io=new IntersectionObserver(es=>es.forEach(e=>{
  if(e.intersectionRatio>0&&!e.target.classList.contains("in")){e.target.classList.add("in");if(e.target.querySelector("[data-n]"))count()}
  else if(!e.isIntersecting)e.target.classList.remove("in")}),{threshold:[0,.05]});
 document.querySelectorAll(".rv").forEach(x=>io.observe(x));
-// ===== extra motion =====
-const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
-function burst(x,y,n,far){if(calm)return;const col=["#c1182f","#e3b660","#f4efe6","#35d6e8","#ff3ea5"];
- for(let i=0;i<n;i++){const d=el("i","","spark"),a=Math.random()*6.283,r=far*(.3+Math.random()*.7);d.style.cssText=`left:${x}px;top:${y}px;background:${col[i%5]}`;document.body.append(d);
-  d.animate([{transform:"translate(0,0) rotate(0)",opacity:1},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r+far*.6}px) rotate(${720*Math.random()}deg)`,opacity:0}],{duration:600+Math.random()*900,easing:"cubic-bezier(.2,.7,.4,1)"}).onfinish=()=>d.remove()}}
-window.party=()=>{burst(innerWidth/2,innerHeight/2,110,320);setTimeout(()=>burst(innerWidth*.2,innerHeight*.35,50,200),250);setTimeout(()=>burst(innerWidth*.8,innerHeight*.35,50,200),450)};
-addEventListener("pointerdown",e=>burst(e.clientX,e.clientY,9,60),{passive:true});
-{
- const hero=$("top"),h1=hero.querySelector("h1");
- // hero-യിൽ മാറിമാറി വരുന്ന വാക്കുകൾ
- const sw=el("div","","spin-words");sw.setAttribute("aria-hidden","true");["PLAY","FIGHT","WIN","BOOYAH","PLAY"].forEach(w=>sw.append(el("span",w)));h1.after(sw);
- // വലിയ glitch അക്ഷരങ്ങൾ
- [["team","KERALA'S FIRST"],["players","1000+ GLORY"]].forEach(([id,t],n)=>{const d=el("div","","shout"),x=el("span",""),y=el("span","");d.setAttribute("aria-hidden","true");x.textContent=y.textContent=(t+" ✦ ").repeat(3);if(n)x.style.animationDirection=y.style.animationDirection="reverse";d.append(x,y);$(id).before(d)});
- if(!calm){
-  let seen=false;try{seen=sessionStorage.getItem("rexo-intro");sessionStorage.setItem("rexo-intro","1")}catch(e){}
-  if(!seen){const d=el("div","");d.id="intro";d.setAttribute("aria-hidden","true");let i=0;
-   ["TEAM","REXO"].forEach(w=>{const b=el("b","");[...w].forEach(c=>{const x=el("i",c);x.style.setProperty("--i",i++);b.append(x)});d.append(b)});
-   d.append(el("small","BOOYAH"),el("u",""));document.body.append(d);setTimeout(()=>d.remove(),2800)}
-  setInterval(()=>{if(document.hidden)return;h1.classList.add("glitch");setTimeout(()=>h1.classList.remove("glitch"),500)},3800);
-  // ഉയരുന്ന തീപ്പൊരികൾ
-  const c=el("canvas","");c.id="embers";c.setAttribute("aria-hidden","true");hero.prepend(c);const x=c.getContext("2d");let on=true,W=0,H=0;
-  new IntersectionObserver(es=>on=es[0].isIntersecting).observe(hero);
-  const dots=Array.from({length:45},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2.6,v:.04+Math.random()*.11,p:Math.random()*6}));
-  let last=0;(function step(t){requestAnimationFrame(step);const dt=Math.min((t-last)/1000||0,.05);last=t;if(!on||document.hidden)return;
-   if(W!==c.clientWidth||H!==c.clientHeight){W=c.width=c.clientWidth;H=c.height=c.clientHeight}
-   x.clearRect(0,0,W,H);dots.forEach(d=>{d.y-=d.v*dt;d.p+=dt*2;if(d.y<0){d.y=1;d.x=Math.random()}x.globalAlpha=.35+.45*Math.abs(Math.sin(d.p));x.fillStyle=d.r>2.4?"#e3b660":"#ff5a3c";x.beginPath();x.arc(d.x*W+Math.sin(d.p)*14,d.y*H,d.r,0,6.283);x.fill()})})(0);
-  // heading അക്ഷരങ്ങൾ scramble ആയി വരും
-  const hs=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;hs.unobserve(e.target);const n=e.target.firstChild;if(!n||n.nodeType!==3)return;const t=n.textContent;let f=0;
-   const id=setInterval(()=>{f+=.6;n.textContent=[...t].map((ch,i)=>ch===" "||i<f?ch:"#$%&@XZ01"[Math.random()*9|0]).join("");if(f>=t.length){clearInterval(id);n.textContent=t}},40)}),{threshold:.6});
-  document.querySelectorAll("section h2").forEach(h=>hs.observe(h));
-  // cards 3D ആയി ചരിയും
-  const sel=".gv,.person,.stats div,#list .p";
-  const tilt=e=>{const t=e.target.closest&&e.target.closest(sel);if(!t)return;const r=t.getBoundingClientRect(),a=(e.clientX-r.left)/r.width-.5,b=(e.clientY-r.top)/r.height-.5;t.classList.add("tilt");t.style.transform=`perspective(700px) rotateY(${a*9}deg) rotateX(${-b*9}deg) scale(1.02)`};
-  const flat=e=>{const t=e.target.closest&&e.target.closest(sel);if(t&&!t.contains(e.relatedTarget))t.style.transform=""};
-  addEventListener("pointermove",tilt,{passive:true});addEventListener("pointerdown",tilt,{passive:true});addEventListener("pointerout",flat,{passive:true});addEventListener("pointerup",e=>{if(e.pointerType!=="mouse")setTimeout(()=>document.querySelectorAll(".tilt").forEach(t=>t.style.transform=""),200)},{passive:true});
- }
-}
 // reload or back: start from the top
 if("scrollRestoration" in history)history.scrollRestoration="manual";
 addEventListener("pageshow",e=>{if(e.persisted)location.reload()});

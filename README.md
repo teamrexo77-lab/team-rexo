@@ -1,6 +1,6 @@
 # TEAM REXO
 
-Website of **TEAM REXO**, a Free Fire guild from Idukki, Kerala. The site describes itself as Kerala's first website for a guild.
+Website of **TEAM REXO**, a Free Fire guild from Idukki, Kerala. Founded by Rx Flash.
 
 **Live site:** https://team-rexo.vercel.app/
 
@@ -20,6 +20,7 @@ The main site content is in Malayalam.
 |---|---|
 | `server.js` | Node server: pages, API, SEO files |
 | `index.html` | Public website |
+| `about.html`, `founder.html` | About and founder pages |
 | `admin.html` | Admin dashboard (marked noindex) |
 | `themes.js` | Festival themes and effects |
 | `config.js` | Default site content |

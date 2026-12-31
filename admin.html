@@ -239,7 +239,7 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
 <label for="g_ends">അവസാനിക്കുന്ന സമയം</label><input id="g_ends" type="datetime-local" required>
 <div class="acts"><button class="btn">Post giveaway</button></div></form><div id="glist"></div>
 <h2 style="margin-top:34px">Winners <em>Code എടുത്തവർ</em></h2><p class="mu" id="ccount"></p><div class="acts"><button class="btn ghost" type="button" id="cldl">⬇ CSV download</button><button class="btn ghost" type="button" id="clre">↻ Refresh</button></div><div id="claims"></div></section>
- <section><h2>Players <em>add / edit</em></h2><form id="pf"><div id="pfields"></div><div class="acts"><button class="btn">Save player</button><button class="btn ghost" type="reset">Clear</button></div></form><div class="acts"><button class="btn ghost" type="button" id="csvdl">⬇ CSV download</button></div>
+ <section><h2>Players <em>add / edit</em></h2><form id="pf"><div id="pfields"></div><div class="acts"><button class="btn ghost" type="button" id="fffetch">UID fetch</button><button class="btn">Save player</button><button class="btn ghost" type="reset">Clear</button></div></form><div class="acts"><button class="btn ghost" type="button" id="csvdl">⬇ CSV download</button></div>
 <label for="csvup">CSV upload (ഇപ്പോഴുള്ള list മുഴുവനായി മാറും)</label><input id="csvup" type="file" accept=".csv,text/csv">
 <p id="csvmsg" class="mu"></p><div class="acts" id="csvacts"></div>
 <div id="plist"></div></section>
@@ -303,9 +303,11 @@ const saveMembers=list=>call("saveMembers",{members:list});
 function showPlayers(){$("plist").replaceChildren(...players.map(p=>{const r=el("div","","row"),a=el("div","","acts");
  a.append(btn("Edit",()=>{editing=p.id;Object.keys(P).forEach(k=>$("p_"+k).value=p[k]||(k==="role"?"Member":""));$("pf").scrollIntoView()}),btn("Delete",()=>saveMembers(players.filter(x=>x.id!==p.id)),true));
  r.append(el("h3",p.name),el("p","UID "+(p.uid||"—")+" · "+(p.role||"Member")),a);return r}))}
+const FF_LABELS=[["level","Level"],["exp","EXP"],["region","Region"],["likes","Likes"],["brRank","BR max rank (code)"],["brPoints","BR points"],["csRank","CS max rank (code)"],["csPoints","CS points"],["guild","Guild"],["guildId","Guild ID"],["guildLevel","Guild level"],["created","Account created"],["lastLogin","Last login"]];
 function showApps(list){badge(list.length);$("apps").replaceChildren(...(list.length?list.map(x=>{const r=el("div","","row"),a=el("div","","acts");
- r.append(el("h3","UID "+x.uid),el("p","@"+x.instagram+" · വയസ്സ് "+x.age),el("p",x.email));
- a.append(btn("Member ആക്കുക",async()=>{showTab(3);editing=null;$("pf").reset();$("p_uid").value=x.uid;$("pf").scrollIntoView();$("p_name").focus();toast("In-game name ചേർത്ത് Save player ഞെക്കൂ")}),btn("Delete",()=>call("delApp",{id:x.id}),true));
+ r.append(el("h3",x.ff?x.ff.name:"UID "+x.uid),el("p",(x.ff?"UID "+x.uid+" · ":"")+"@"+x.instagram+" · വയസ്സ് "+x.age),el("p",x.email));
+ if(x.ff)for(const [k,label] of FF_LABELS)if(x.ff[k])r.append(el("p",label+": "+x.ff[k],"mu"));
+ a.append(btn("Member ആക്കുക",async()=>{showTab(3);editing=null;$("pf").reset();$("p_uid").value=x.uid;if(x.ff){$("p_name").value=x.ff.name;$("p_level").value=x.ff.level}$("pf").scrollIntoView();$("p_name").focus();toast("In-game name ചേർത്ത് Save player ഞെക്കൂ")}),btn("Delete",()=>call("delApp",{id:x.id}),true));
  r.append(a);return r}):[el("p","അപേക്ഷകൾ ഒന്നുമില്ല.","mu")]))}
 function showGifts(list){$("glist").replaceChildren(...list.map(g=>{const r=el("div","","row"),a=el("div","","acts");
  a.append(btn("Delete",()=>call("delGift",{id:g.id}),true));
@@ -409,6 +411,11 @@ $("sf").onsubmit=async e=>{e.preventDefault();try{await call("saveCfg",{cfg:{...
 $("pf").onsubmit=async e=>{e.preventDefault();const p=val("p_",P),list=editing?players.map(x=>x.id===editing?{...p,id:editing}:x):[...players,{...p,id:"p"+Date.now()}];
  try{await saveMembers(list);e.target.reset();toast("Saved ✓")}catch(x){toast("Save ആയില്ല")}};
 $("pf").onreset=()=>editing=null;
+$("fffetch").onclick=async()=>{const b=$("fffetch"),uid=$("p_uid").value.trim();if(!/^\d{8,12}$/.test(uid))return toast("ആദ്യം UID അടിക്കൂ");
+ b.disabled=true;b.textContent="Fetching…";
+ try{const d=await(await fetch("/api/admin",{method:"POST",headers:{authorization:"Bearer "+auth},body:JSON.stringify({action:"ffLookup",uid})})).json();if(!d.ok)throw new Error(d.error);const i=d.info;if(!i)toast("കിട്ടിയില്ല. UID അല്ലെങ്കിൽ limit നോക്കൂ.");else{$("p_name").value=i.name;$("p_level").value=i.level;toast("Fill ആയി. നോക്കി Save ചെയ്യൂ.")}}
+ catch(x){toast("കിട്ടിയില്ല")}
+ b.disabled=false;b.textContent="UID fetch"};
 $("c_theme").onchange=e=>{setTheme(e.target.value);showWish();toast("Preview. Site-ൽ വരാൻ Save site ഞെക്കൂ.")};
 setTheme(DEFAULTS.theme);
 // ---- Tabs ----

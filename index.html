@@ -285,7 +285,7 @@ nav.open #menu i:nth-child(1){transform:translateY(8px) rotate(45deg)}nav.open #
  <p id="closed" class="big">Online അപേക്ഷ ഉടൻ തുറക്കും.</p>
  <form id="f" hidden>
   <input id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
-  <label for="uid">Free Fire UID *</label><input id="uid" type="text" inputmode="numeric" pattern="[0-9]{8,12}" title="8 മുതൽ 12 അക്കം" required>
+  <label for="uid">Free Fire UID *</label><input id="uid" type="text" inputmode="numeric" pattern="[0-9]{8,12}" title="8 മുതൽ 12 അക്കം" required><p class="mu" style="font-size:12px;margin-top:6px">UID അടിക്കുമ്പോൾ in-game name എടുക്കാൻ അത് ഒരു third-party service-ലേക്ക് അയക്കും.</p><p id="ffmsg" role="status" aria-live="polite" style="font-size:13px;margin-top:6px;min-height:1.7em;color:var(--gold)"></p>
   <label for="insta">Instagram ID *</label><input id="insta" type="text" pattern="@?[A-Za-z0-9._]{1,30}" autocapitalize="none" required>
   <label for="email">Email (optional)</label><input id="email" type="email" maxlength="100" autocomplete="email">
   <label for="age">വയസ്സ് *</label><input id="age" type="number" min="13" max="99" required>
@@ -305,6 +305,7 @@ nav.open #menu i:nth-child(1){transform:translateY(8px) rotate(45deg)}nav.open #
 <dialog id="terms"><h3>Terms &amp; Privacy</h3>
  <p><b>ശേഖരിക്കുന്നത്:</b> UID, Instagram ID, വയസ്സ്, email (നൽകിയാൽ).</p>
  <p><b>ഉപയോഗം:</b> membership അപേക്ഷ പരിശോധിക്കാനും ബന്ധപ്പെടാനും മാത്രം. വിൽക്കുകയോ പരസ്യത്തിന് ഉപയോഗിക്കുകയോ ഇല്ല. Data Google Firestore-ൽ സൂക്ഷിക്കുന്നു; ഗിൽഡ് admin-ന് മാത്രം കാണാം.</p>
+ <p><b>UID പരിശോധന:</b> നിങ്ങളുടെ UID ഒരു third-party service-ലേക്ക് (Games Kinbo) അയച്ച് in-game name, level, rank, guild തുടങ്ങിയ account വിവരങ്ങൾ എടുക്കും. മുഴുവൻ വിവരങ്ങൾ admin-ന് മാത്രം കാണാം; 30 ദിവസം വരെ സൂക്ഷിക്കും.</p>
  <p><b>കാലാവധി:</b> സ്വീകരിക്കാത്ത അപേക്ഷകൾ 30 ദിവസത്തിനകം delete ചെയ്യും.</p>
  <p><b>നിങ്ങളുടെ അവകാശം:</b> വിവരങ്ങൾ കാണാനും തിരുത്താനും delete ചെയ്യാനും സമ്മതം പിൻവലിക്കാനും Instagram-ൽ ഞങ്ങളെ അറിയിക്കുക.</p>
  <p><b>Membership:</b> അപേക്ഷ membership ഉറപ്പ് നൽകുന്നില്ല. നിയമങ്ങൾ ലംഘിച്ചാൽ ഒഴിവാക്കാം.</p>
@@ -476,6 +477,15 @@ document.querySelectorAll(".rv").forEach(x=>io.observe(x));
 if("scrollRestoration" in history)history.scrollRestoration="manual";
 addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 addEventListener("scroll",()=>$("bar").style.transform=`scaleX(${scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)})`,{passive:true});
+// UID അടിക്കുമ്പോൾ in-game name
+let ffT,ffN=0;
+function ffShow(text,busy){const m=$("ffmsg");m.textContent=text;if(busy){const s=document.createElement("span");s.style.cssText="display:inline-block;width:12px;height:12px;margin-left:8px;border:2px solid var(--gold);border-top-color:transparent;border-radius:50%;vertical-align:-1px";s.animate?.([{transform:"rotate(360deg)"}],{duration:700,iterations:Infinity});m.append(s)}}
+$("uid").addEventListener("input",()=>{clearTimeout(ffT);const uid=$("uid").value.trim(),n=++ffN;ffShow("");
+ if(!/^[0-9]{8,12}$/.test(uid))return;
+ ffT=setTimeout(async()=>{ffShow("Fetching…",true);let name="";
+  try{name=(await(await fetch("/api/ff",{method:"POST",body:JSON.stringify({uid})})).json()).name||""}catch(e){}
+  if(n===ffN)ffShow(name?"In-game name: "+name:"പേര് കിട്ടിയില്ല. UID ശരിയാണോ എന്ന് നോക്കൂ.")},900)});
+$("f").addEventListener("reset",()=>{ffN++;clearTimeout(ffT);ffShow("")});
 </script>
 </body>
 </html>

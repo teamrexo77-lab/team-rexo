@@ -145,6 +145,32 @@ const cleanMembers = list => (Array.isArray(list) ? list.slice(0, 100) : []).map
 const bannerId = c => "banner-" + crypto.createHash("sha256").update(c.bannerImage).digest("hex").slice(0, 16);
 const lightBanner = c => c?.bannerImage ? { ...c, bannerImage: "/img/" + bannerId(c) } : c;
 
+// ---------- Free Fire UID lookup (Games Kinbo, unofficial). Key environment-ൽ മാത്രം ----------
+// Free plan-ന് limit കുറവാണ്: ഒരിക്കൽ എടുത്ത UID database-ൽ 30 ദിവസം സൂക്ഷിക്കും
+const ffIndex = async () => JSON.parse(await db.getImg("ff_index") || "{}");
+async function ffClean(now) {
+  const idx = await ffIndex(), old = Object.keys(idx).filter(u => now - idx[u] > 30 * 86400000);
+  for (const u of old) { await db.delImg("ff_" + u); delete idx[u]; }
+  if (old.length) await db.setImg("ff_index", JSON.stringify(idx));
+}
+async function ffLookup(uid) {
+  const key = "ff_" + uid;
+  try { const c = JSON.parse(await db.getImg(key) || "null"); if (c && Date.now() - c.at < 30 * 86400000) return c; } catch (e) { console.error(e.message); }
+  if (!process.env.FF_API_KEY) return null;
+  if (await limited("ff:min", 5, 60000) || await limited("ff:day", 100, 86400000)) return null;
+  try {
+    const r = await fetch((process.env.FF_API_URL || "https://api.gameskinbo.com") + "/ff-info/get?region=IND&uid=" + uid, { headers: { "x-api-key": process.env.FF_API_KEY }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) { console.error("ff lookup " + r.status); return null; }
+    const d = await r.json(), a = d.AccountInfo || {}, p = d.AccountProfileInfo || {}, g = d.GuildInfo || {};
+    if (!a.AccountName) return null;
+    const t = v => v === undefined || v === null ? "" : str(v, 40), day = v => Number(v) > 0 ? new Date(Number(v) * 1000).toISOString().slice(0, 10) : "";
+    const info = { at: Date.now(), name: t(a.AccountName), level: t(a.AccountLevel), exp: t(a.AccountEXP), region: t(a.AccountRegion), likes: t(a.AccountLikes), lastLogin: day(a.AccountLastLogin), created: day(a.AccountCreateTime),
+      brRank: t(p.BrMaxRank), brPoints: t(p.BrRankPoint), csRank: t(p.CsMaxRank), csPoints: t(p.CsRankPoint), guild: t(g.GuildName), guildId: t(g.GuildID), guildLevel: t(g.GuildLevel) };
+    await serial(async () => { await db.setImg(key, JSON.stringify(info)); const idx = await ffIndex(); idx[uid] = info.at; await db.setImg("ff_index", JSON.stringify(idx)); }).catch(e => console.error(e.message));
+    return info;
+  } catch (e) { console.error("ff lookup " + e.message); return null; }
+}
+
 // ---------- API ----------
 async function api(req, url, body, ip) {
   const now = Date.now(), route = req.method + " " + url.pathname;
@@ -188,6 +214,14 @@ async function api(req, url, body, ip) {
       return { ok: true };
     });
   }
+  // Visitor-ന് in-game name മാത്രം
+  if (route === "POST /api/ff") {
+    const uid = str(body.uid, 20);
+    if (!/^\d{8,12}$/.test(uid)) throw bad(400, "UID ശരിയല്ല");
+    if (await limited("ffip:" + ip, 6, 3600000)) return { ok: true, name: "" };
+    const info = await ffLookup(uid);
+    return { ok: true, name: info ? info.name : "" };
+  }
   if (route === "POST /api/apply") {
     if (await limited("apply:" + ip, 5, 3600000) || await limited("apply:all", 200, 3600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
     if (body.website) return { ok: true }; // bot trap
@@ -195,7 +229,8 @@ async function api(req, url, body, ip) {
     if (!/^\d{8,12}$/.test(uid) || !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) throw bad(400, "UID / Instagram ID ശരിയല്ല");
     if (!(Number.isInteger(age) && age >= 13 && age <= 99) || body.terms !== true || (age < 18 && body.guardian !== true)) throw bad(400, "വയസ്സ് / സമ്മതം ശരിയല്ല");
     if ((await db.listApps()).some(x => x.uid === uid)) throw bad(409, "ഈ UID-യുടെ അപേക്ഷ ഇതിനകം ഉണ്ട്");
-    await db.addApp({ id: crypto.randomUUID(), time: now, uid, instagram, email, age, guardian: age < 18 });
+    const ff = await ffLookup(uid);
+    await db.addApp({ id: crypto.randomUUID(), time: now, uid, instagram, email, age, guardian: age < 18, ...(ff && { ff }) });
     return { ok: true };
   }
   if (route === "POST /api/login") {
@@ -219,6 +254,11 @@ async function api(req, url, body, ip) {
     const key = sign(token);
     if (!(sessions.get(key) > now)) throw bad(401, "വീണ്ടും login ചെയ്യൂ");
     if (body.action === "logout") { sessions.delete(key); await saveSessions(); return { ok: true }; }
+    if (body.action === "ffLookup") {
+      const uid = str(body.uid, 20);
+      if (!/^\d{8,12}$/.test(uid)) throw bad(400, "UID ശരിയല്ല");
+      return { ok: true, info: await ffLookup(uid) };
+    }
     return serial(async () => {
       const s = structuredClone(await readState(SERVERLESS)), a = body.action;
       if (a === "saveCfg") s.cfg = cleanCfg(body.cfg);
@@ -281,6 +321,7 @@ async function api(req, url, body, ip) {
       if (a === "delPerson") { oldImg = (s.team.find(x => x.id === body.id) || {}).img || ""; s.team = s.team.filter(x => x.id !== body.id); }
       if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName", "saveZoneBanner", "delZoneBanner"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
       if (oldImg) await db.delImg(oldImg).catch(e => console.error(e.message));
+      await ffClean(now).catch(e => console.error(e.message));
       const apps = [];
       for (const x of await db.listApps()) if (now - x.time > 30 * 86400000) await db.delApp(x.id); else apps.push(x);
       const claims = [];

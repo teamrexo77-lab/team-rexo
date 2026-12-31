@@ -37,6 +37,7 @@ npm start
 
 The server needs these environment variables. Set them in your hosting provider and never commit their values:
 
+- `FF_API_KEY` (optional, Games Kinbo key for in-game name lookup)
 - `ADMIN_USER`
 - `ADMIN_PASS` (at least 10 characters)
 - `ADMIN_TOTP` (optional, turns on two-factor login)

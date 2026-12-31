@@ -1,5 +1,5 @@
 {
   "version": 2,
-  "builds": [{ "src": "server.js", "use": "@vercel/node", "config": { "includeFiles": "{index.html,admin.html,config.js,themes.js,about.html,founder.html,giveaway.html,giveaway.js}" } }],
+  "builds": [{ "src": "server.js", "use": "@vercel/node", "config": { "includeFiles": "{index.html,admin.html,config.js,themes.js,about.html,founder.html,giveaway.html,giveaway.js,names.html,tournaments.html}" } }],
   "routes": [{ "src": "/(.*)", "dest": "/server.js" }]
 }

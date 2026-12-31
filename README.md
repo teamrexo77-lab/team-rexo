@@ -48,3 +48,9 @@ The server needs these environment variables. Set them in your hosting provider 
 Designed and developed by [Rexo International](https://rexointernational.dpdns.org).
 
 TEAM REXO is a player guild and is not affiliated with Garena.
+
+## Pages
+- `/giveaway` — banner, redeem code giveaways
+- `/names` — name maker, names list (reserve, copy)
+- `/tournaments` — admin panel > Zone > type "Tournament"
+- Home page updates: admin panel > Zone > Update / Upcoming (photo optional)

@@ -138,7 +138,7 @@ const nameKey = t => plain(t).replace(/^\s*RX[\s\u3164\u1160_.|-]+/, "").replace
 const DEFAULT_PLAYERS = new Function("window", fs.readFileSync(path.join(__dirname, "config.js"), "utf8") + ";return window.PLAYERS")({});
 const playerKeys = s => new Set([...(s.members || DEFAULT_PLAYERS), ...s.team].map(p => nameKey(p.name)).filter(Boolean));
 const openNames = s => { const k = playerKeys(s); return namesOf(s).filter(n => !k.has(nameKey(n.text))); };
-const cleanNews = n => ({ kind: n.kind === "soon" ? "soon" : "update", title: str(n.title, 80), text: str(n.text, 600), date: /^\d{4}-\d\d-\d\d$/.test(n.date) ? n.date : "", link: /^https:\/\/\S+$/.test(n.link) ? str(n.link, 300) : "" });
+const cleanNews = n => ({ kind: ["soon", "tour"].includes(n.kind) ? n.kind : "update", title: str(n.title, 80), text: str(n.text, 600), date: /^\d{4}-\d\d-\d\d$/.test(n.date) ? n.date : "", link: /^https:\/\/\S+$/.test(n.link) ? str(n.link, 300) : "" });
 const cleanMembers = list => (Array.isArray(list) ? list.slice(0, 100) : []).map(p => ({ id: str(p.id, 40), name: str(p.name, 40), uid: str(p.uid, 12), role: str(p.role, 10), level: str(p.level, 10), rank: str(p.rank, 30) }));
 
 // Banner ചിത്രം JSON-ൽ നിന്ന് മാറ്റി വേറെ URL ആയി കൊടുക്കുന്നു (database-ൽ മാറ്റമില്ല)
@@ -272,8 +272,6 @@ async function api(req, url, body, ip) {
       if (a === "delApp") await db.delApp(str(body.id, 60));
       if (a === "delClaim") await db.delClaim(str(body.id, 80));
       if (a === "saveNameOpt") s.nameOpt = { tag: str(body.tag, 6), style: str(body.style, 10) };
-      if (a === "addNews") { const n = cleanNews(body.news || {}); if (!n.title) throw bad(400, "തലക്കെട്ട് വേണം"); s.news = [{ id: crypto.randomUUID(), ...n }, ...(s.news || [])].slice(0, 40); }
-      if (a === "delNews") s.news = (s.news || []).filter(n => n.id !== body.id);
       if (a === "addNames") {
         const list = [...namesOf(s)];
         for (const t of (Array.isArray(body.list) ? body.list : []).slice(0, 150)) { const text = plain(str(t, 30)).replace(/^\s*(\d+\.)?\s*/, "").trim().slice(0, 12); if (text && !list.some(x => plain(x.text) === text)) list.push({ id: crypto.randomUUID(), text, reserved: false }); }
@@ -287,6 +285,17 @@ async function api(req, url, body, ip) {
         if (a === "freeName") await db.delClaim("res_" + id).catch(() => {});
       }
       let oldImg = "";
+      if (a === "addNews") {
+        const n = cleanNews(body.news || {}), photo = body.news?.photo;
+        if (!n.title) throw bad(400, "തലക്കെട്ട് വേണം");
+        if (photo) {
+          if (!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 700000) throw bad(400, "ചിത്രം ശരിയല്ല");
+          n.img = crypto.randomUUID(); await db.setImg(n.img, photo);
+        }
+        const list = [{ id: crypto.randomUUID(), ...n }, ...(s.news || [])];
+        oldImg = list[40]?.img || ""; s.news = list.slice(0, 40);
+      }
+      if (a === "delNews") { oldImg = (s.news || []).find(n => n.id === body.id)?.img || ""; s.news = (s.news || []).filter(n => n.id !== body.id); }
       if (a === "savePerson") {
         const p = body.person || {}, i = s.team.findIndex(x => x.id === p.id), old = s.team[i];
         const person = { id: old ? old.id : crypto.randomUUID(), name: str(p.name, 40), role: ["Leader", "Officer"].includes(p.role) ? p.role : "Officer", text: str(p.text, 400), img: old ? old.img : "" };
@@ -340,7 +349,7 @@ const hashes = ["index.html", "admin.html"].flatMap(f => [...fs.readFileSync(pat
 const CSP = `default-src 'none'; script-src 'self' ${hashes.join(" ")}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 // Google-ൽ കാണിക്കേണ്ട പ്രധാന address
 const SITE = "https://team-rexo.vercel.app";
-const FILES = { "/": "index.html", "/index.html": "index.html", "/admin": "admin.html", "/admin.html": "admin.html", "/about": "about.html", "/about/rx-flash": "founder.html", "/giveaway": "giveaway.html", "/giveaway.js": "giveaway.js", "/config.js": "config.js", "/themes.js": "themes.js" };
+const FILES = { "/": "index.html", "/index.html": "index.html", "/admin": "admin.html", "/admin.html": "admin.html", "/about": "about.html", "/about/rx-flash": "founder.html", "/giveaway": "giveaway.html", "/giveaway.js": "giveaway.js", "/names": "names.html", "/tournaments": "tournaments.html", "/config.js": "config.js", "/themes.js": "themes.js" };
 const imageCache = new Map();
 async function handler(req, res) {
   const headers = { "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "cache-control": "no-store", "content-security-policy": CSP,
@@ -351,7 +360,7 @@ async function handler(req, res) {
     const img = req.method === "GET" && url.pathname.match(/^\/img\/([\w-]+)$/);
     if (img) {
       // team-ൽ ഉള്ള ചിത്രങ്ങൾ മാത്രം കൊടുക്കും
-      const id = img[1], has = s => s.team.some(p => p.img === id) || Object.values(s.fest || {}).includes(id) || s.zoneBanner === id;
+      const id = img[1], has = s => s.team.some(p => p.img === id) || Object.values(s.fest || {}).includes(id) || s.zoneBanner === id || (s.news || []).some(n => n.img === id);
       const banner = async fresh => { const c = (await readState(fresh)).cfg; return c?.bannerImage && bannerId(c) === id ? c.bannerImage : ""; };
       const data = (id.startsWith("banner-") && (await banner() || (SERVERLESS && await banner(true)))) || (has(await readState()) || (SERVERLESS && has(await readState(true)))) && (imageCache.get(id) || await db.getImg(id));
       if (!data) return send(404, "text/plain", "Not found");
@@ -375,7 +384,7 @@ async function handler(req, res) {
       // IndexNow (Bing) key file: the key is public by design
       if (url.pathname === "/758283ef8e2ff4caec6370e2c6b0122e.txt") return send(200, "text/plain", "758283ef8e2ff4caec6370e2c6b0122e");
       if (url.pathname === "/robots.txt") return send(200, "text/plain", `User-agent: *\nAllow: /\nDisallow: /api/admin\nDisallow: /api/login\n\nSitemap: ${SITE}/sitemap.xml\n`);
-      if (url.pathname === "/sitemap.xml") return send(200, "application/xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>${SITE}/about</loc></url>\n  <url><loc>${SITE}/about/rx-flash</loc></url>\n  <url><loc>${SITE}/giveaway</loc></url>\n</urlset>\n`);
+      if (url.pathname === "/sitemap.xml") return send(200, "application/xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${SITE}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>${SITE}/about</loc></url>\n  <url><loc>${SITE}/about/rx-flash</loc></url>\n  <url><loc>${SITE}/giveaway</loc></url>\n  <url><loc>${SITE}/names</loc></url>\n  <url><loc>${SITE}/tournaments</loc></url>\n</urlset>\n`);
       if (url.pathname === "/og.jpg") { res.writeHead(200, { ...headers, "content-type": "image/jpeg", "cache-control": "public, max-age=86400" }); return res.end(Buffer.from(OG_IMAGE, "base64")); }
       if (url.pathname === "/index.html") { res.writeHead(301, { ...headers, location: "/" }); return res.end(); }
       if (Object.hasOwn(ICONS, url.pathname)) { res.writeHead(200, { ...headers, "content-type": ICONS[url.pathname][0], "cache-control": "public, max-age=86400" }); return res.end(Buffer.from(ICONS[url.pathname][1], "base64")); }

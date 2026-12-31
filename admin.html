@@ -247,9 +247,10 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
  <section><h2>Zone <em>/giveaway page</em></h2><p class="mu">Giveaway codes "Giveaway" tab-ൽ തന്നെ. <a href="/giveaway" target="_blank" style="color:var(--gold)">Page തുറക്കുക →</a></p>
 <h2 style="margin-top:34px">Banner <em>giveaway photo</em></h2><form id="zf"><label for="z_file">Code-കൾക്ക് മുകളിൽ കാണിക്കേണ്ട photo</label><input id="z_file" type="file" accept="image/*" required><img id="zprev" alt="" hidden style="width:100%;border-radius:12px;margin-top:10px">
 <div class="acts"><button class="btn">Upload</button></div></form><button class="btn ghost" type="button" id="zdel" hidden>Banner മാറ്റുക</button>
-<h2 style="margin-top:34px">News <em>Upcoming / Updates</em></h2><form id="nf"><label for="n_kind">വിഭാഗം</label><select id="n_kind" style="width:100%;padding:12px;background:var(--panel);color:var(--bone)"><option value="update">Game update</option><option value="soon">Upcoming</option></select>
+<h2 style="margin-top:34px">News <em>Upcoming / Updates</em></h2><form id="nf"><label for="n_kind">വിഭാഗം</label><select id="n_kind" style="width:100%;padding:12px;background:var(--panel);color:var(--bone)"><option value="update">Game update</option><option value="soon">Upcoming</option><option value="tour">Tournament (/tournaments page)</option></select>
 <label for="n_title">തലക്കെട്ട്</label><input id="n_title" type="text" required maxlength="80"><label for="n_text">വിവരണം</label><textarea id="n_text" maxlength="600"></textarea>
 <label for="n_date">തീയതി (optional)</label><input id="n_date" type="date"><label for="n_link">Link https://... (optional)</label><input id="n_link" type="text" maxlength="300">
+<label for="n_photo">Photo (optional)</label><input id="n_photo" type="file" accept="image/*">
 <div class="acts"><button class="btn">Add</button></div></form><div id="nlist"></div>
 <h2 style="margin-top:34px">Names <em>പേരുകൾ</em></h2><form id="of"><label for="o_tag">എല്ലാ പേരിനും മുന്നിൽ ചേർക്കേണ്ട അക്ഷരങ്ങൾ</label><input id="o_tag" type="text" maxlength="6">
 <div class="acts"><button class="btn">Save</button></div></form>
@@ -342,7 +343,7 @@ $("clre").onclick=()=>call("load").then(()=>toast("Updated ✓")).catch(()=>toas
 function showZone(r){
  $("o_tag").value=r.nameOpt?.tag||"";
  $("zprev").hidden=$("zdel").hidden=!r.zoneBanner;if(r.zoneBanner)$("zprev").src="/img/"+encodeURIComponent(r.zoneBanner);
- $("nlist").replaceChildren(...(r.news||[]).map(n=>{const d=el("div","","row"),a=el("div","","acts");d.append(el("h3",n.title),el("p",(n.kind==="soon"?"Upcoming":"Update")+(n.date?" · "+n.date:""),"mu"));a.append(btn("Delete",()=>call("delNews",{id:n.id}),true));d.append(a);return d}));
+ $("nlist").replaceChildren(...(r.news||[]).map(n=>{const d=el("div","","row"),a=el("div","","acts");d.append(el("h3",n.title),el("p",({soon:"Upcoming",tour:"Tournament"}[n.kind]||"Update")+(n.img?" · photo ✓":"")+(n.date?" · "+n.date:""),"mu"));a.append(btn("Delete",()=>call("delNews",{id:n.id}),true));d.append(a);return d}));
  const req=Object.fromEntries((r.claims||[]).filter(x=>x.id.startsWith("res_")).map(x=>[x.id.slice(4),x]));
  const list=[...(r.names||[])].sort((x,y)=>!!req[y.id]-!!req[x.id]);
  $("namerows").replaceChildren(...list.map(n=>{const d=el("div","","row"),a=el("div","","acts"),q=req[n.id];d.append(el("h3",n.text));
@@ -353,7 +354,7 @@ function showZone(r){
 const zone=(form,fn)=>$(form).onsubmit=async e=>{e.preventDefault();try{await fn();toast("Saved ✓")}catch(x){toast("Save ആയില്ല")}};
 zone("zf",async()=>{await call("saveZoneBanner",{photo:await shrink($("z_file").files[0],1200,1200)});$("zf").reset()});
 hold($("zdel"),()=>call("delZoneBanner"));
-zone("nf",async()=>{await call("addNews",{news:{kind:$("n_kind").value,title:$("n_title").value,text:$("n_text").value,date:$("n_date").value,link:$("n_link").value.trim()}});$("nf").reset()});
+zone("nf",async()=>{await call("addNews",{news:{kind:$("n_kind").value,title:$("n_title").value,text:$("n_text").value,date:$("n_date").value,link:$("n_link").value.trim(),photo:$("n_photo").files[0]?await shrink($("n_photo").files[0],1000,1000):""}});$("nf").reset()});
 zone("of",()=>call("saveNameOpt",{tag:$("o_tag").value,style:"caps"}));
 zone("af",async()=>{await call("addNames",{list:$("a_names").value.split("\n")});$("af").reset()});
 // ---- Leaders ----

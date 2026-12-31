@@ -1,6 +1,9 @@
 const $=id=>document.getElementById(id);
 const el=(t,text,c)=>{const e=document.createElement(t);e.textContent=text;if(c)e.className=c;return e};
 const btn=(text,fn,ghost)=>{const b=el("button",text,ghost?"btn ghost":"btn");b.type="button";b.onclick=fn;return b};
+// ഒരേ script മൂന്ന് page-കളിലും
+const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");seen.unobserve(e.target)}}));
+const reveal=n=>{n.classList.add("rv");seen.observe(n);return n};
 const toast=m=>{$("toast").textContent=m;$("toast").hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").hidden=true,2500)};
 async function copy(text){try{await navigator.clipboard.writeText(text);toast("Copied ✓")}catch(e){toast("Copy പറ്റിയില്ല, അമർത്തിപ്പിടിച്ച് copy ചെയ്യൂ")}}
 let data={giveaways:[],news:[],names:[],nameOpt:{},taken:[]},shown=20,just="";const opened={};
@@ -11,6 +14,7 @@ let who=null;try{who=JSON.parse(localStorage.getItem("rexo-who"))}catch(e){}
 let done=null;
 function ask(title,needInsta,fn){done={needInsta,fn};$("dt").textContent=title;$("de").textContent="";$("dk").checked=false;
  $("dn").value=who?who.name:"";$("di").value=who?who.instagram:"";$("di").placeholder=needInsta?"Instagram ID (വേണം)":"Instagram ID (optional)";$("dlg").showModal()}
+if($("dlg")){
 $("dx").onclick=()=>$("dlg").close();
 $("df").onsubmit=e=>{e.preventDefault();const name=$("dn").value.trim(),instagram=$("di").value.trim().replace(/^@/,"");
  if(name.length<2)return $("de").textContent="പേര് അടിക്കൂ.";
@@ -19,10 +23,12 @@ $("df").onsubmit=e=>{e.preventDefault();const name=$("dn").value.trim(),instagra
  who={name,instagram,ok:1,vid:(who&&who.vid)||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12)};
  try{localStorage.setItem("rexo-who",JSON.stringify(who))}catch(x){}
  $("dlg").close();done.fn()};
+}
 async function post(url,body){const r=await(await fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})).json();if(!r.ok)throw new Error(r.error);return r}
 
 // ---- Giveaway ----
 function gifts(){
+ if(!$("gifts"))return;
  const now=Date.now(),list=data.giveaways.filter(g=>g.ends>now);
  $("gifts").replaceChildren(...(list.length?list.map(g=>{const c=el("div","","card"),soon=g.opens>now;
   const get=async()=>{try{const d=await post("/api/gifts/"+encodeURIComponent(g.id)+"/claim",{name:who.name,instagram:who.instagram,vid:who.vid,consent:true});opened[g.id]=d.code;gifts()}catch(x){toast(x.message)}};
@@ -32,22 +38,23 @@ function gifts(){
   if(opened[g.id]){const a=el("a","Redeem on Google Play →");a.href="https://play.google.com/redeem";a.target="_blank";a.rel="noopener";a.style.cssText="display:block;margin-top:10px;color:var(--gold)";c.append(a)}
   return c}):[el("p","ഇപ്പോൾ giveaway ഇല്ല. ഉടൻ വരും.","mu")]));
 }
-// ---- Upcoming / updates ----
+// ---- Tournaments ----
 function news(){
- for(const [kind,box,none] of [["soon","soonlist","പുതിയത് ഒന്നും ഇതുവരെ ചേർത്തിട്ടില്ല."],["update","newslist","Updates ഇതുവരെ ചേർത്തിട്ടില്ല."]]){
-  const list=data.news.filter(n=>n.kind===kind);
-  $(box).replaceChildren(...(list.length?list.map(n=>{const c=el("div","","card");c.append(el("h3",n.title));
-   if(n.date)c.append(el("p",new Date(n.date+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"}),"tag"));
-   c.append(el("p",n.text,"mu"));
-   if(String(n.link).startsWith("https://")){const a=el("a","കൂടുതൽ വായിക്കാൻ →");a.href=n.link;a.target="_blank";a.rel="noopener";a.style.color="var(--gold)";c.append(a)}
-   return c}):[el("p",none,"mu")]));
- }
+ if(!$("tourlist"))return;
+ const list=data.news.filter(n=>n.kind==="tour");
+ $("tourlist").replaceChildren(...(list.length?list.map(n=>{const c=el("div","","card");
+  if(n.img){const i=el("img","");i.src="/img/"+encodeURIComponent(n.img);i.alt=n.title;i.loading="lazy";c.append(i)}
+  c.append(el("h3",n.title));
+  if(n.date)c.append(el("p",new Date(n.date+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"}),"tag"));
+  c.append(el("p",n.text,"mu"));
+  if(String(n.link).startsWith("https://")){const a=el("a","Register / വിവരങ്ങൾ →");a.href=n.link;a.target="_blank";a.rel="noopener";a.style.color="var(--gold)";c.append(a)}
+  return reveal(c)}):[el("p","ഇപ്പോൾ tournament ഇല്ല. ഉടൻ വരും.","mu")]));
 }
 // ---- Name maker ----
 const SMALL="ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
 const caps=s=>s.toLowerCase().replace(/[a-z]/g,c=>SMALL[c.charCodeAt(0)-97]);
 const fullName=t=>(data.nameOpt.tag||"")+caps(t);
-$("mf").onsubmit=e=>{e.preventDefault();
+if($("mf"))$("mf").onsubmit=e=>{e.preventDefault();
  const typed=$("nm").value.trim(),box=$("result"),say=m=>box.replaceChildren(el("p",m,"tag"));
  if(!/^[A-Za-z0-9 ]+$/.test(typed))return say("English അക്ഷരങ്ങൾ മാത്രം type ചെയ്യൂ.");
  if(data.taken.includes(typed.toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/^RX(?=.)/,"")))return say("ഇത് ഒരു guild player-ന്റെ പേരാണ്. വേറെ നോക്കൂ.");
@@ -57,6 +64,7 @@ $("mf").onsubmit=e=>{e.preventDefault();
 const copyBtn=text=>{const b=btn("Copy",async()=>{await copy(text);b.textContent="Copied ✓";b.classList.add("ok");setTimeout(()=>{b.textContent="Copy";b.classList.remove("ok")},1600)});b.classList.add("pop");return b};
 // ---- Name list: reserve ചെയ്താൽ മാത്രം Copy ----
 function names(){
+ if(!$("namelist"))return;
  const q=$("q").value.trim().toLowerCase(),list=data.names.filter(n=>n.text.toLowerCase().includes(q));
  $("namelist").replaceChildren(...(list.length?list.slice(0,shown).map((n,i)=>{const own=n.reserved&&mine.includes(n.id),r=el("div","","row"+(own?" own":"")+(just===n.id?" won":"")),a=el("div",""),full=fullName(n.text);
   r.style.animationDelay=(i%20)*40+"ms";r.append(el("b",full,own?"":"lock"),a);
@@ -68,12 +76,13 @@ function names(){
   a.append(btn("Reserve",()=>ask(full+" reserve ചെയ്യാൻ",true,send)));return r}):[el("p","പേര് കണ്ടില്ല. Name maker-ൽ സ്വന്തമായി ഉണ്ടാക്കൂ.","mu")]));
  $("more").hidden=list.length<=shown;
 }
-$("q").oninput=()=>{shown=20;names()};$("more").onclick=()=>{shown+=20;names()};
+if($("q")){$("q").oninput=()=>{shown=20;names()};$("more").onclick=()=>{shown+=20;names()}}
 async function load(){
  try{const d=await(await fetch("/api/public")).json();data={giveaways:d.giveaways||[],news:d.news||[],names:d.names||[],nameOpt:d.nameOpt||{},taken:d.taken||[]};
-  if(d.zoneBanner){$("zb").src="/img/"+encodeURIComponent(d.zoneBanner);$("zb").hidden=false}
+  if(d.zoneBanner&&$("zb")){$("zb").src="/img/"+encodeURIComponent(d.zoneBanner);$("zb").hidden=false}
   gifts();news();names();
   if(location.hash)document.querySelector(location.hash)?.scrollIntoView()}
- catch(e){$("gifts").replaceChildren(el("p","Load ആയില്ല. Page refresh ചെയ്യൂ.","mu"))}
+ catch(e){document.querySelector("main section").replaceChildren(el("p","Load ആയില്ല. Page refresh ചെയ്യൂ.","mu"))}
 }
 load();
+document.querySelectorAll("main section").forEach(reveal);

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Giveaway, Free Fire Updates and Name Maker | TEAM REXO</title>
-<meta name="description" content="TEAM REXO giveaways, upcoming events, Free Fire game updates and a stylish Free Fire name maker with guild name reservation.">
+<title>Giveaway | TEAM REXO</title>
+<meta name="description" content="TEAM REXO Free Fire giveaways and redeem codes.">
 <link rel="canonical" href="https://team-rexo.vercel.app/giveaway">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
-<meta property="og:title" content="Giveaway, Free Fire Updates and Name Maker | TEAM REXO">
+<meta property="og:title" content="Giveaway | TEAM REXO">
 <meta property="og:url" content="https://team-rexo.vercel.app/giveaway">
 <meta property="og:image" content="https://team-rexo.vercel.app/og.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;700&family=Manjari:wght@400;700&display=swap" rel="stylesheet">
@@ -45,19 +45,21 @@ header>*,.card,.row{animation:in .5s both}
 @keyframes burst{from{opacity:0;transform:scale(.5)}}@keyframes won{0%{background:#e3b66066;transform:scale(1.05)}100%{background:transparent}}
 @keyframes in{from{opacity:0;transform:translateY(16px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+.card img{display:block;width:100%;border-radius:10px;margin-bottom:12px}
+.rv{opacity:0;transform:translateY(34px) scale(.97);transition:.7s cubic-bezier(.2,.8,.2,1)}.rv.in{opacity:1;transform:none}
+h1{animation:title 1s cubic-bezier(.2,.8,.2,1) both}@keyframes title{from{opacity:0;letter-spacing:.3em;transform:scale(1.2)}}
+h2{background:linear-gradient(90deg,var(--gold),#fff2cf,var(--gold));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 4s linear infinite}
+@keyframes shine{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}}
+nav{flex-wrap:wrap;justify-content:center;overflow:visible!important}
 </style>
 </head>
 <body>
-<nav aria-label="Sections"><a href="/">← Home</a><a href="#gifts-s">Giveaway</a><a href="#soon">Upcoming</a><a href="#updates">Updates</a><a href="#maker">Name maker</a><a href="#names">Names</a></nav>
+<nav aria-label="Pages"><a href="/">← Home</a><a href="/giveaway" aria-current="page">Giveaway</a><a href="/names">Names</a><a href="/tournaments">Tournaments</a><a href="/#updates">Updates</a></nav>
 <main>
-<header><h1>Rexo Zone</h1><p class="mu">Giveaway, പുതിയ കാര്യങ്ങൾ, Free Fire updates, പേരുകൾ.</p></header>
+<header><h1>Giveaway</h1><p class="mu">Redeem code സമ്മാനങ്ങൾ.</p></header>
 <section id="gifts-s"><h2>Giveaway</h2><img id="zb" alt="TEAM REXO giveaway banner" hidden><div id="gifts"></div><p class="mu">Game password, OTP ആർക്കും കൊടുക്കരുത്.</p></section>
-<section id="soon"><h2>Upcoming</h2><div id="soonlist"></div></section>
-<section id="updates"><h2>Game updates</h2><div id="newslist"></div></section>
-<section id="maker"><h2>Name maker</h2><p class="mu">English-ൽ പേര് type ചെയ്ത് Create ഞെക്കൂ.</p>
- <form id="mf"><input id="nm" maxlength="12" placeholder="Your name" aria-label="Name" autocomplete="off" required><button class="btn wide">Create</button></form><div id="result" aria-live="polite"></div></section>
-<section id="names"><h2>Names</h2><p class="mu">Reserve ചെയ്താൽ Copy button വരും. Game-ൽ ആ പേര് ഒഴിവുണ്ടോ എന്ന് ഇത് പറയുന്നില്ല.</p>
- <input id="q" type="search" placeholder="പേര് search ചെയ്യൂ" aria-label="Search names"><div id="namelist"></div><button class="btn ghost" id="more" hidden>കൂടുതൽ കാണിക്കൂ</button></section>
+
 </main>
 <footer><b>TEAM REXO</b> · Idukki, Kerala<br><a href="/about">About</a> · <a href="/">Home</a></footer>
 <div id="toast" role="status" hidden></div>

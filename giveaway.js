@@ -56,6 +56,7 @@ function news(){
   else if(myReg(t.id)){const m=myReg(t.id),a=el("a","✓ Registered · Details & Invoice →","btn ok");a.href="/registration?id="+encodeURIComponent(m.id)+"&k="+encodeURIComponent(m.k);a.style.cssText="display:block;text-align:center;text-decoration:none;margin-top:14px";c.append(a)}
   else{const a=el("a",t.fee?"Register Now · ₹ "+t.fee+" →":"Register Now · Free →","btn");a.href="/register?t="+encodeURIComponent(t.id);a.style.cssText="display:block;text-align:center;text-decoration:none;margin-top:14px";c.append(a)}
   return reveal(c)}):[el("p","ഇപ്പോൾ tournament ഇല്ല. ഉടൻ വരും.","mu")]));
+ const find=el("a","എന്റെ registration കാണാം →","btn ghost");find.href="/registration?find=1";find.style.cssText="display:block;text-align:center;text-decoration:none;margin-top:16px";$("tourlist").append(find);
 }
 // ---- Name maker ----
 const SMALL="ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";

@@ -112,14 +112,27 @@ function draw(r,id,k){
  $("st").replaceChildren(...parts,acts);
  if(ok&&mine&&!confetti.done){confetti.done=true;confetti()}
 }
+function findForm(){
+ const f=el("form","","card");f.noValidate=true;
+ f.append(el("h3","എന്റെ registration കാണാം"),el("p","Register ചെയ്തപ്പോൾ കൊടുത്ത phone number-ഉം, leader-ന്റെ UID അല്ലെങ്കിൽ Instagram ID-യും അടിക്കൂ.","mu"));
+ const input=(hint,max,mode)=>{const x=el("input","");x.placeholder=hint;x.maxLength=max;x.inputMode=mode;x.autocapitalize="off";x.setAttribute("aria-label",hint);f.append(x);return x};
+ const phone=input("Phone number",16,"numeric"),who=input("Leader UID അല്ലെങ്കിൽ Instagram ID",31,"text"),err=el("p",""),go=el("button","Details കാണാം →","btn go"),list=el("div","");
+ err.style.color="var(--gold)";err.setAttribute("role","alert");f.append(err,go);
+ f.onsubmit=async e=>{e.preventDefault();go.disabled=true;err.textContent="";list.replaceChildren();
+  try{const{regs}=await post("/api/reg-find",{phone:phone.value.trim(),who:who.value.trim()});
+   for(const r of regs)remember(r.tour,{id:r.id,k:r.k});
+   if(regs.length===1)return location.href=mineUrl(regs[0].id,regs[0].k);
+   list.replaceChildren(...regs.map(r=>link(r.tname+" · "+r.team+" →",mineUrl(r.id,r.k),"btn ghost go")))}
+  catch(x){err.textContent=x.message}go.disabled=false};
+ $("st").replaceChildren(f,list,link("Tournaments →","/tournaments","btn ghost go"),link("Contact admin",ADMIN,"btn ghost go"));
+}
 async function status(){
  const q=new URLSearchParams(location.search),shared=q.get("s"),saved=store.get("rexo-reg")||{},id=q.get("id")||saved.id,k=shared?"":q.get("k")||saved.k;
- const none=t=>$("st").replaceChildren(el("p",t,"mu"),link("Tournaments →","/tournaments","btn go"),link("Contact admin",ADMIN,"btn ghost go"));
- if(!id||!(k||shared))return none("Registration കണ്ടില്ല.");
+ if(q.has("find")||!id||!(k||shared))return findForm();
  let tries=0;
  const load=async()=>{
   try{const{reg}=await post("/api/reg",shared?{id,s:shared}:{id,k});if(!shared)remember(reg.tour,{id,k});if(shown!=="editing")draw(reg,id,k);if(reg.status==="confirmed"||reg.gateway==="expired")return}
-  catch(x){if(!shown&&/കണ്ടില്ല/.test(x.message))return none(x.message)}
+  catch(x){if(!shown&&/കണ്ടില്ല/.test(x.message))return findForm()}
   if(++tries<120)setTimeout(load,tries<60?5000:15000);
  };
  load();

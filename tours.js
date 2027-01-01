@@ -24,7 +24,7 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
     const soon = !!t.soon || (t.opens || "") > nowIST();
     return { ...t, soon, closed: !soon && (!t.open || !t.date || (t.deadline || t.date) < today()) };
   });
-  const EDIT = 10 * 60000; // register / payment കഴിഞ്ഞ് ഇത്ര നേരം edit ചെയ്യാം
+  const EDIT = 5 * 60000; // register / payment കഴിഞ്ഞ് ഇത്ര നേരം edit ചെയ്യാം
   const editLeft = r => Math.max(0, (r.paidAt || r.created) + EDIT - Date.now());
   const shareToken = r => crypto.createHash("sha256").update(r.key + "share").digest("hex").slice(0, 24);
   const same = (a, b) => { const h = v => crypto.createHash("sha256").update(String(v)).digest(); return crypto.timingSafeEqual(h(a), h(b)); };
@@ -111,12 +111,23 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
     if (list.some(x => x.players.some(p => uids.has(p.uid)))) throw bad(409, "ഈ UID ഇതിനകം register ചെയ്തിട്ടുണ്ട്. പണം അടച്ചില്ലെങ്കിൽ 15 മിനിറ്റ് കഴിഞ്ഞ് ശ്രമിക്കൂ");
   }
 
+  // ഏത് device-ൽ നിന്നും സ്വന്തം registration കണ്ടെത്താൻ: phone + (ഒരു player UID അല്ലെങ്കിൽ Instagram ID)
+  async function lookup(body, ip) {
+    const phone = str(body.phone, 16).replace(/[\s-]/g, "").replace(/^\+91/, ""), who = str(body.who, 31).replace(/^@/, "").toLowerCase();
+    if (!/^[6-9]\d{9}$/.test(phone) || !/^[a-z0-9._]{1,30}$/.test(who)) throw bad(400, "Phone number-ഉം UID / Instagram ID-യും ശരിയായി അടിക്കൂ");
+    if (await limited("tfind:" + ip, 8, 600000) || await limited("tfind:p" + phone, 8, 3600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
+    const match = r => r.players.some(p => p.uid === who) || [r.instagram, r.teamInstagram].some(h => h && h.toLowerCase() === who);
+    const now = Date.now(), list = (await db.listRegs()).filter(r => r.phone === phone && holds(r, now) && match(r));
+    if (!list.length) throw bad(404, "ഈ വിവരങ്ങളിൽ registration കണ്ടില്ല");
+    return { ok: true, regs: list.sort((a, b) => b.created - a.created).map(r => ({ id: r.id, k: r.key, tour: r.tour, tname: r.tname, team: r.team })) };
+  }
+
   async function edit(body, ip) {
     if (await limited("tedit:" + ip, 20, 600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
     const first = await find(str(body.id, 30), str(body.k, 40));
     return serial(async () => {
       const r = await db.getReg(first.id);
-      if (!editLeft(r) || !holds(r, Date.now())) throw bad(403, "Edit ചെയ്യാനുള്ള 10 മിനിറ്റ് കഴിഞ്ഞു. Admin-നെ contact ചെയ്യൂ");
+      if (!editLeft(r) || !holds(r, Date.now())) throw bad(403, "Edit ചെയ്യാനുള്ള 5 മിനിറ്റ് കഴിഞ്ഞു. Admin-നെ contact ചെയ്യൂ");
       const d = details(body, r.players.length), now = Date.now();
       clash((await db.listRegs()).filter(x => x.id !== r.id && x.tour === r.tour && holds(x, now)), d);
       const next = { ...r, ...d, edited: now };
@@ -191,5 +202,5 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
     if (a === "regDel") await db.delReg(str(body.id, 30));
   }
 
-  return { cleanTour, cleanRef, publicTours, register, status, webhook, admin, refCheck, edit };
+  return { cleanTour, cleanRef, publicTours, register, status, webhook, admin, refCheck, edit, lookup };
 };

@@ -1,6 +1,6 @@
 // Tournament registration, FamGateway UPI payment, invoice
 "use strict";
-const crypto = require("crypto"), fs = require("fs"), path = require("path"), zlib = require("zlib");
+const crypto = require("crypto");
 
 module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
   const FG = process.env.FAMGATEWAY_URL || "https://famgateway.in"; // URL override: test-ന് മാത്രം
@@ -24,6 +24,33 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
     const soon = !!t.soon || (t.opens || "") > nowIST();
     return { ...t, soon, closed: !soon && (!t.open || !t.date || (t.deadline || t.date) < today()) };
   });
+  const EDIT = 10 * 60000; // register / payment കഴിഞ്ഞ് ഇത്ര നേരം edit ചെയ്യാം
+  const editLeft = r => Math.max(0, (r.paidAt || r.created) + EDIT - Date.now());
+  const shareToken = r => crypto.createHash("sha256").update(r.key + "share").digest("hex").slice(0, 24);
+  const same = (a, b) => { const h = v => crypto.createHash("sha256").update(String(v)).digest(); return crypto.timingSafeEqual(h(a), h(b)); };
+
+  // ---------- Referral codes ----------
+  const code = v => str(v, 16).toUpperCase().replace(/\s/g, "");
+  function cleanRef(x) {
+    const out = { code: code(x.code), owner: str(x.owner, 60), type: x.type === "pct" ? "pct" : "flat", value: int(x.value, 0, x.type === "pct" ? 100 : 5000), active: x.active !== false };
+    if (!/^[A-Z0-9]{3,16}$/.test(out.code)) throw bad(400, "Code 3-16 അക്ഷരം / അക്കം (A-Z, 0-9)");
+    if (!out.owner) throw bad(400, "ആരുടെ referral എന്ന് എഴുതണം");
+    return out;
+  }
+  const off = (ref, fee) => Math.min(fee, ref.type === "pct" ? Math.round(fee * ref.value / 100) : ref.value);
+  const findRef = (s, v) => {
+    const ref = (s.refs || []).find(x => x.active && x.code === code(v));
+    if (!ref) throw bad(400, "Referral code ശരിയല്ല");
+    return ref;
+  };
+  async function refCheck(body, ip) {
+    if (await limited("tref:" + ip, 20, 600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
+    const s = await readState(true), t = (s.tours || []).find(x => x.id === body.tour);
+    if (!t) throw bad(404, "Tournament കണ്ടില്ല");
+    const ref = findRef(s, body.code), discount = off(ref, t.fee);
+    return { ok: true, code: ref.code, discount, fee: t.fee - discount };
+  }
+
   const holds = (r, now) => r.status === "confirmed" || now - r.created < HOLD;
 
   async function fg(url, options) {
@@ -50,51 +77,85 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
     return r;
   }
 
+  const get = async id => /^r[a-f0-9]{20}$/.test(id) && await db.getReg(id);
   const find = async (id, k) => {
-    const r = /^r[a-f0-9]{20}$/.test(id) && await db.getReg(id);
-    const h = v => crypto.createHash("sha256").update(String(v)).digest();
-    if (!r || !crypto.timingSafeEqual(h(r.key), h(k))) throw bad(404, "Registration കണ്ടില്ല");
+    const r = await get(id);
+    if (!r || !same(r.key, k)) throw bad(404, "Registration കണ്ടില്ല");
     return r;
   };
   const view = async r => {
     const t = ((await readState()).tours || []).find(x => x.id === r.tour);
-    const { key, ...rest } = r;
-    return { ...rest, note: r.status === "confirmed" ? t?.note || "" : "" };
+    const { key, refOwner, ...rest } = r;
+    return { ...rest, note: r.status === "confirmed" ? t?.note || "" : "", share: shareToken(r), editLeft: editLeft(r) };
   };
+  // share link: കാണാൻ മാത്രം; phone മറച്ച്, admin message (room ID/password) ഇല്ലാതെ
+  const publicView = r => {
+    const { key, refOwner, ref, checkoutUrl, order, ...rest } = r;
+    return { ...rest, phone: "••••••" + r.phone.slice(-4), note: "", readonly: true };
+  };
+
+  const insta = v => str(v, 31).replace(/^@/, "");
+  function details(body, size) {
+    const d = { team: str(body.team, 30), leader: str(body.leader, 40), instagram: insta(body.instagram), teamInstagram: insta(body.teamInstagram), phone: str(body.phone, 16).replace(/[\s-]/g, "").replace(/^\+91/, ""),
+      players: (Array.isArray(body.players) ? body.players : []).slice(0, size).map(p => ({ name: str(p?.name, 30), uid: str(p?.uid, 12) })) };
+    if (!d.team || !d.leader) throw bad(400, "Team പേരും leader പേരും വേണം");
+    if (!/^[A-Za-z0-9._]{1,30}$/.test(d.instagram) || (d.teamInstagram && !/^[A-Za-z0-9._]{1,30}$/.test(d.teamInstagram))) throw bad(400, "Instagram ID ശരിയല്ല");
+    if (!/^[6-9]\d{9}$/.test(d.phone)) throw bad(400, "Phone number ശരിയല്ല (10 അക്കം)");
+    if (d.players.length !== size || d.players.some(p => !p.name || !/^\d{8,12}$/.test(p.uid))) throw bad(400, "എല്ലാ players-ന്റെയും പേരും UID-യും വേണം");
+    if (new Set(d.players.map(p => p.uid)).size !== d.players.length) throw bad(400, "ഒരേ UID രണ്ട് തവണ");
+    return d;
+  }
+  function clash(list, d) {
+    if (list.some(x => x.phone === d.phone)) throw bad(409, "ഈ phone number-ൽ ഇതിനകം registration ഉണ്ട്. നിങ്ങളുടെ registration link തുറക്കൂ, അല്ലെങ്കിൽ admin-നെ contact ചെയ്യൂ");
+    const uids = new Set(d.players.map(p => p.uid));
+    if (list.some(x => x.players.some(p => uids.has(p.uid)))) throw bad(409, "ഈ UID ഇതിനകം register ചെയ്തിട്ടുണ്ട്. പണം അടച്ചില്ലെങ്കിൽ 15 മിനിറ്റ് കഴിഞ്ഞ് ശ്രമിക്കൂ");
+  }
+
+  async function edit(body, ip) {
+    if (await limited("tedit:" + ip, 20, 600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
+    const first = await find(str(body.id, 30), str(body.k, 40));
+    return serial(async () => {
+      const r = await db.getReg(first.id);
+      if (!editLeft(r) || !holds(r, Date.now())) throw bad(403, "Edit ചെയ്യാനുള്ള 10 മിനിറ്റ് കഴിഞ്ഞു. Admin-നെ contact ചെയ്യൂ");
+      const d = details(body, r.players.length), now = Date.now();
+      clash((await db.listRegs()).filter(x => x.id !== r.id && x.tour === r.tour && holds(x, now)), d);
+      const next = { ...r, ...d, edited: now };
+      await db.setReg(next);
+      return { ok: true, reg: await view(next) };
+    });
+  }
 
   async function register(body, ip) {
     if (await limited("treg:" + ip, 6, 3600000) || await limited("treg:all", 150, 3600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
     if (body.website) throw bad(400, "Bad request");
-    const t = publicTours(await readState(true)).find(x => x.id === body.tour);
+    const state = await readState(true), t = publicTours(state).find(x => x.id === body.tour);
     if (!t || t.closed || t.soon) throw bad(410, t?.soon ? "Registration ഇതുവരെ തുറന്നിട്ടില്ല" : "Registration അടച്ചു");
-    const insta = v => str(v, 31).replace(/^@/, "");
-    const reg = { team: str(body.team, 30), leader: str(body.leader, 40), instagram: insta(body.instagram), teamInstagram: insta(body.teamInstagram), phone: str(body.phone, 16).replace(/[\s-]/g, "").replace(/^\+91/, ""),
-      players: (Array.isArray(body.players) ? body.players : []).slice(0, t.size).map(p => ({ name: str(p?.name, 30), uid: str(p?.uid, 12) })) };
-    if (!reg.team || !reg.leader) throw bad(400, "Team പേരും leader പേരും വേണം");
-    if (!/^[A-Za-z0-9._]{1,30}$/.test(reg.instagram) || (reg.teamInstagram && !/^[A-Za-z0-9._]{1,30}$/.test(reg.teamInstagram))) throw bad(400, "Instagram ID ശരിയല്ല");
-    if (!/^[6-9]\d{9}$/.test(reg.phone)) throw bad(400, "Phone number ശരിയല്ല (10 അക്കം)");
-    if (reg.players.length !== t.size || reg.players.some(p => !p.name || !/^\d{8,12}$/.test(p.uid))) throw bad(400, "എല്ലാ players-ന്റെയും പേരും UID-യും വേണം");
-    if (new Set(reg.players.map(p => p.uid)).size !== reg.players.length) throw bad(400, "ഒരേ UID രണ്ട് തവണ");
+    const reg = details(body, t.size);
     if (body.rules !== true || body.age !== true) throw bad(400, "Rules സമ്മതിക്കണം");
-    if (t.fee && !KEY()) throw bad(503, "Payment ഇതുവരെ set ചെയ്തിട്ടില്ല. Admin-നെ അറിയിക്കൂ");
+    let fee = t.fee;
+    if (code(body.ref)) {
+      const ref = findRef(state, body.ref), discount = off(ref, t.fee);
+      fee -= discount;
+      Object.assign(reg, { ref: ref.code, refOwner: ref.owner, listFee: t.fee, discount });
+    }
+    if (fee && !KEY()) throw bad(503, "Payment ഇതുവരെ set ചെയ്തിട്ടില്ല. Admin-നെ അറിയിക്കൂ");
 
     return serial(async () => {
       if (await limited("tlock:" + t.id, 1, 2000)) throw bad(429, "വേറൊരു team register ചെയ്യുന്നു. ഒന്നുകൂടി ഞെക്കൂ");
       const now = Date.now(), list = (await db.listRegs()).filter(x => x.tour === t.id && holds(x, now));
-      const uids = new Set(reg.players.map(p => p.uid));
-      if (list.some(x => x.players.some(p => uids.has(p.uid)))) throw bad(409, "ഈ UID ഇതിനകം register ചെയ്തിട്ടുണ്ട്. പണം അടച്ചില്ലെങ്കിൽ 15 മിനിറ്റ് കഴിഞ്ഞ് ശ്രമിക്കൂ");
+      clash(list, reg);
       if (list.length >= t.slots) throw bad(409, "Slots എല്ലാം നിറഞ്ഞു");
       const id = "r" + crypto.randomBytes(10).toString("hex"), key = crypto.randomBytes(18).toString("hex");
-      const r = { id, key, no: "TRX-REG-" + crypto.randomBytes(3).toString("hex").toUpperCase(), tour: t.id, tname: t.name, date: t.date, time: t.time, fee: t.fee, created: now, ...reg,
-        status: t.fee ? "pending" : "confirmed", method: t.fee ? "" : "Free" };
+      const r = { id, key, no: "TRX-REG-" + crypto.randomBytes(3).toString("hex").toUpperCase(), tour: t.id, tname: t.name, date: t.date, time: t.time, fee, created: now, ...reg,
+        status: fee ? "pending" : "confirmed", method: fee ? "" : t.fee ? "Referral code" : "Free" };
       let pay = "";
-      if (t.fee) {
+      if (fee) {
         let d;
         try {
-          d = (await fg("/api/create-order", { method: "POST", body: JSON.stringify({ amount: t.fee, redirect_url: `${site()}/registration?id=${id}&k=${key}`, webhook_url: `${site()}/api/fg-webhook` }) })).data;
+          d = (await fg("/api/create-order", { method: "POST", body: JSON.stringify({ amount: fee, redirect_url: `${site()}/registration?id=${id}&k=${key}`, webhook_url: `${site()}/api/fg-webhook` }) })).data;
         } catch (e) { console.error(e.message); }
         if (!d?.order_id || !String(d.checkout_url).startsWith("https://famgateway.in/")) throw bad(502, "Payment തുടങ്ങാൻ പറ്റിയില്ല. കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
-        Object.assign(r, { order: str(d.order_id, 40), payable: Number(d.payable_amount || d.amount) || t.fee });
+        Object.assign(r, { order: str(d.order_id, 40), payable: Number(d.payable_amount || d.amount) || fee });
         pay = r.checkoutUrl = String(d.checkout_url);
       }
       await db.addReg(r);
@@ -104,7 +165,13 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
 
   async function status(body, ip) {
     if (await limited("tstat:" + ip, 200, 600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
-    return { ok: true, reg: await view(await verify(await find(str(body.id, 30), str(body.k, 40)))) };
+    const id = str(body.id, 30);
+    if (body.s) {
+      const r = await get(id);
+      if (!r || !same(shareToken(r), str(body.s, 40))) throw bad(404, "Registration കണ്ടില്ല");
+      return { ok: true, reg: publicView(await verify(r)) };
+    }
+    return { ok: true, reg: await view(await verify(await find(id, str(body.k, 40)))) };
   }
 
   async function webhook(body, ip) {
@@ -124,41 +191,5 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
     if (a === "regDel") await db.delReg(str(body.id, 30));
   }
 
-  // ---------- Invoice: ഗിൽഡിന്റെ Word format-ൽ വിവരങ്ങൾ നിറയ്ക്കുന്നു ----------
-  const crcTable = Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
-  const crc = b => { let c = ~0; for (const x of b) c = crcTable[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };
-  function rezip(zip, name, edit) {
-    const end = zip.lastIndexOf(Buffer.from([80, 75, 5, 6])), parts = [], dir = [];
-    let p = zip.readUInt32LE(end + 16), offset = 0;
-    for (let i = zip.readUInt16LE(end + 10); i > 0; i--) {
-      const method = zip.readUInt16LE(p + 10), size = zip.readUInt32LE(p + 20), n = zip.readUInt16LE(p + 28), at = zip.readUInt32LE(p + 42);
-      const file = zip.subarray(p + 46, p + 46 + n), start = at + 30 + zip.readUInt16LE(at + 26) + zip.readUInt16LE(at + 28), packed = zip.subarray(start, start + size);
-      let data = method ? zlib.inflateRawSync(packed) : packed;
-      if (file.toString() === name) data = Buffer.from(edit(data.toString()));
-      const out = zlib.deflateRawSync(data), local = Buffer.alloc(30), entry = Buffer.alloc(46);
-      local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8); local.writeUInt16LE(33, 12);
-      local.writeUInt32LE(crc(data), 14); local.writeUInt32LE(out.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(n, 26);
-      entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt16LE(20, 4); local.copy(entry, 6, 4, 30); entry.writeUInt32LE(offset, 42);
-      parts.push(local, file, out); dir.push(entry, file); offset += 30 + n + out.length;
-      p += 46 + n + zip.readUInt16LE(p + 30) + zip.readUInt16LE(p + 32);
-    }
-    const central = Buffer.concat(dir), tail = Buffer.alloc(22);
-    tail.writeUInt32LE(0x06054b50, 0); tail.writeUInt16LE(dir.length / 2, 8); tail.writeUInt16LE(dir.length / 2, 10); tail.writeUInt32LE(central.length, 12); tail.writeUInt32LE(offset, 16);
-    return Buffer.concat([...parts, central, tail]);
-  }
-  const day = v => new Date(v).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" });
-  function invoice(r) {
-    const money = "₹ " + (r.paid || 0);
-    // template-ലെ text-കളുടെ ക്രമനമ്പർ → പുതിയ text
-    const fill = { 5: r.no, 7: day(r.paidAt || r.created), 9: r.tname, 11: day(r.date + "T12:00:00Z"), 14: r.team, 16: r.leader,
-      18: r.players.map(p => `${p.name} (${p.uid})`).join(", "), 20: r.phone, 22: "@" + r.instagram + (r.teamInstagram ? " · team @" + r.teamInstagram : ""), 24: String(r.players.length),
-      32: String(r.fee), 33: String(r.fee), 35: "₹ " + r.fee, 38: r.fee ? "PAID" : "FREE ENTRY", 40: money, 42: "₹ 0", 44: r.method, 45: "TRANSACTION ID / UTR: " + (r.utr || "—") };
-    const esc = v => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    fill[53] = "6. Registration fees are non-refundable, including for withdrawal, absence or disqualification. A full refund is given only if the tournament is cancelled or the organiser is unable to let the team play.";
-    let i = 0;
-    return rezip(fs.readFileSync(path.join(__dirname, "invoice.docx")), "word/document.xml",
-      xml => xml.replace(/(<w:t(?: [^>]*)?>)([^<]*)(<\/w:t>)/g, (m, a, old, z) => { const v = fill[i++]; return v === undefined ? m : a + esc(v) + z; }));
-  }
-
-  return { cleanTour, publicTours, register, status, webhook, admin, find, invoice };
+  return { cleanTour, cleanRef, publicTours, register, status, webhook, admin, refCheck, edit };
 };

@@ -82,6 +82,7 @@ ol{padding-left:20px;margin-top:8px}li{margin-top:6px}.go{display:block;width:10
   <label class="chk"><input type="checkbox" id="c_rules"> Rules-ഉം വിവരങ്ങളും വായിച്ചു, സമ്മതിക്കുന്നു<span id="c_refund"> (refund നിയമം ഉൾപ്പെടെ)</span>.</label>
   <label class="chk"><input type="checkbox" id="c_age"> എനിക്ക് 18 വയസ്സ് കഴിഞ്ഞു, അല്ലെങ്കിൽ parent-ന്റെ സമ്മതമുണ്ട്.</label>
   <p class="mu" style="margin-top:12px">ഈ വിവരങ്ങൾ TEAM REXO admin-ന് മാത്രം കാണാം. <span id="paynote">Payment FamGateway (third party) വഴി UPI-ൽ നടക്കും.</span></p>
+  <div id="refbox" hidden><input id="ref" maxlength="16" placeholder="Referral code (optional)" aria-label="Referral code" autocapitalize="characters" autocomplete="off"><button type="button" class="btn ghost wide" id="refgo">Code apply ചെയ്യാം</button><p class="mu" id="refmsg" role="status"></p></div>
   <p id="err" role="alert" style="color:var(--gold);margin-top:10px"></p>
   <button class="btn go" id="pay">Register</button>
  </form>

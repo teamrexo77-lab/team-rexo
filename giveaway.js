@@ -41,6 +41,7 @@ function gifts(){
 // ---- Tournaments ----
 function news(){
  if(!$("tourlist"))return;
+ const myReg=id=>{try{return JSON.parse(localStorage.getItem("rexo-regs"))?.[id]}catch(e){return null}};
  const day=d=>new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"});
  $("tourlist").replaceChildren(...(data.tours.length?data.tours.map(t=>{const c=el("div","","card");
   if(t.img){const i=el("img","");i.src="/img/"+encodeURIComponent(t.img);i.alt=t.name;i.loading="lazy";c.append(i)}
@@ -52,6 +53,7 @@ function news(){
   if(t.soon){c.append(el("p","COMING SOON","soon"));
    if(t.opens)c.append(el("p","Registration തുറക്കുന്നത്: "+new Date(t.opens+"+05:30").toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric",hour:"numeric",minute:"2-digit"}),"tag"))}
   else if(t.closed)c.append(el("p","Registration closed","mu"));
+  else if(myReg(t.id)){const m=myReg(t.id),a=el("a","✓ Registered · Details & Invoice →","btn ok");a.href="/registration?id="+encodeURIComponent(m.id)+"&k="+encodeURIComponent(m.k);a.style.cssText="display:block;text-align:center;text-decoration:none;margin-top:14px";c.append(a)}
   else{const a=el("a",t.fee?"Register Now · ₹ "+t.fee+" →":"Register Now · Free →","btn");a.href="/register?t="+encodeURIComponent(t.id);a.style.cssText="display:block;text-align:center;text-decoration:none;margin-top:14px";c.append(a)}
   return reveal(c)}):[el("p","ഇപ്പോൾ tournament ഇല്ല. ഉടൻ വരും.","mu")]));
 }

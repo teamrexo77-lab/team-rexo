@@ -233,6 +233,8 @@ async function api(req, url, body, ip) {
   // Visitor-ന് in-game name മാത്രം
   if (route === "POST /api/register") return tours.register(body, ip);
   if (route === "POST /api/reg") return tours.status(body, ip);
+  if (route === "POST /api/reg-edit") return tours.edit(body, ip);
+  if (route === "POST /api/ref") return tours.refCheck(body, ip);
   if (route === "POST /api/fg-webhook") return tours.webhook(body, ip);
   if (route === "POST /api/ff") {
     const uid = str(body.uid, 20);
@@ -314,6 +316,11 @@ async function api(req, url, body, ip) {
         if (!old && list.length >= 20) throw bad(400, "20 tournament-ൽ കൂടുതൽ പറ്റില്ല. പഴയത് delete ചെയ്യൂ");
         s.tours = old ? list.map(x => x.id === n.id ? n : x) : [n, ...list];
       }
+      if (a === "saveRef") {
+        const n = tours.cleanRef(body.ref || {});
+        s.refs = [n, ...(s.refs || []).filter(x => x.code !== n.code)];
+      }
+      if (a === "delRef") s.refs = (s.refs || []).filter(x => x.code !== body.code);
       if (a === "delTour") {
         if ((await db.listRegs()).some(r => r.tour === body.id && r.status === "confirmed")) throw bad(409, "Confirmed teams ഉണ്ട്. ആദ്യം അവ delete ചെയ്യൂ, അല്ലെങ്കിൽ registration അടയ്ക്കൂ");
         oldImg = (s.tours || []).find(t => t.id === body.id)?.img || ""; s.tours = (s.tours || []).filter(t => t.id !== body.id);
@@ -366,7 +373,7 @@ async function api(req, url, body, ip) {
         if (i >= 0 && list[j]) { [list[i], list[j]] = [list[j], list[i]]; s.team = list; s.teamOrdered = true; }
       }
       if (a === "delPerson") { oldImg = (s.team.find(x => x.id === body.id) || {}).img || ""; s.team = s.team.filter(x => x.id !== body.id); }
-      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "movePerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName", "saveZoneBanner", "delZoneBanner", "saveTour", "delTour"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
+      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "movePerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName", "saveZoneBanner", "delZoneBanner", "saveTour", "delTour", "saveRef", "delRef"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
       if (oldImg) await db.delImg(oldImg).catch(e => console.error(e.message));
       await ffClean(now).catch(e => console.error(e.message));
       const apps = [];
@@ -377,7 +384,7 @@ async function api(req, url, body, ip) {
       const regs = [];
       for (const r of await db.listRegs()) if (r.status !== "confirmed" && now - r.created > 30 * 86400000) await db.delReg(r.id); else regs.push(r);
       regs.sort((x, y) => y.created - x.created);
-      return { ok: true, claims, tours: s.tours || [], regs, cfg: s.cfg, members: s.members, team: teamOf(s), fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || NAME_OPT, zoneBanner: s.zoneBanner || "", apps: apps.sort((x, y) => y.time - x.time) };
+      return { ok: true, claims, tours: s.tours || [], refs: s.refs || [], regs, cfg: s.cfg, members: s.members, team: teamOf(s), fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || NAME_OPT, zoneBanner: s.zoneBanner || "", apps: apps.sort((x, y) => y.time - x.time) };
     });
   }
   throw bad(404, "Not found");
@@ -390,7 +397,7 @@ const hashes = ["index.html", "admin.html"].flatMap(f => [...fs.readFileSync(pat
 const CSP = `default-src 'none'; script-src 'self' ${hashes.join(" ")}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 // Google-ൽ കാണിക്കേണ്ട പ്രധാന address
 const SITE = "https://team-rexo.vercel.app";
-const FILES = { "/": "index.html", "/index.html": "index.html", "/admin": "admin.html", "/admin.html": "admin.html", "/about": "about.html", "/about/rx-flash": "founder.html", "/giveaway": "giveaway.html", "/giveaway.js": "giveaway.js", "/names": "names.html", "/tournaments": "tournaments.html", "/register": "register.html", "/registration": "registration.html", "/register.js": "register.js", "/config.js": "config.js", "/themes.js": "themes.js" };
+const FILES = { "/": "index.html", "/index.html": "index.html", "/admin": "admin.html", "/admin.html": "admin.html", "/about": "about.html", "/about/rx-flash": "founder.html", "/giveaway": "giveaway.html", "/giveaway.js": "giveaway.js", "/names": "names.html", "/tournaments": "tournaments.html", "/register": "register.html", "/registration": "registration.html", "/register.js": "register.js", "/invoice.js": "invoice.js", "/config.js": "config.js", "/themes.js": "themes.js" };
 const imageCache = new Map();
 async function handler(req, res) {
   const headers = { "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "cache-control": "no-store", "content-security-policy": CSP,
@@ -409,13 +416,9 @@ async function handler(req, res) {
       res.writeHead(200, { ...headers, "content-type": data.slice(5, data.indexOf(";")), "cache-control": "public, max-age=31536000, immutable" });
       return res.end(Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
     }
-    if (req.method === "GET" && url.pathname === "/invoice.docx") {
-      const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",")[0].trim();
-      if (await limited("inv:" + ip, 30, 600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
-      const r = await tours.find(str(url.searchParams.get("id"), 30), str(url.searchParams.get("k"), 40));
-      if (r.status !== "confirmed") throw bad(403, "Payment confirm ആയിട്ടില്ല");
-      res.writeHead(200, { ...headers, "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "content-disposition": `attachment; filename="${r.no}.docx"` });
-      return res.end(tours.invoice(r));
+    if (req.method === "GET" && url.pathname === "/invoice-bg.jpg") {
+      res.writeHead(200, { ...headers, "content-type": "image/jpeg", "cache-control": "public, max-age=3600" });
+      return res.end(fs.readFileSync(path.join(__dirname, "invoice-bg.jpg")));
     }
     if (url.pathname.startsWith("/api/")) {
       const origin = req.headers.origin;

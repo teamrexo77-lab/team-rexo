@@ -272,7 +272,14 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
  <label for="tr_opens">Registration തനിയെ തുറക്കേണ്ട തീയതി, സമയം (optional; അതുവരെ Coming soon)</label><input id="tr_opens" type="datetime-local">
  <label for="tr_photo">Photo (optional)</label><input id="tr_photo" type="file" accept="image/*">
  <div class="acts"><button class="btn">Save tournament</button><button class="btn ghost" type="reset">Clear / പുതിയത്</button></div></form><div id="trlist"></div>
- <h2 style="margin-top:34px">Teams <em>registrations</em></h2><div class="acts"><button class="btn ghost" type="button" id="tr_csv">CSV download</button></div><div id="reglist"></div></section>
+ <h2 style="margin-top:34px">Referral <em>codes</em></h2>
+<form id="rc" novalidate><label for="rc_code">Code (ഉദാ: ANSON20)</label><input id="rc_code" type="text" maxlength="16" autocapitalize="characters">
+<label for="rc_owner">ആരുടെ referral (പേര്)</label><input id="rc_owner" type="text" maxlength="60">
+<label for="rc_type">Discount രീതി</label><select id="rc_type"><option value="flat">₹ തുക</option><option value="pct">% ശതമാനം</option></select>
+<label for="rc_value">Discount (വേണ്ടെങ്കിൽ 0)</label><input id="rc_value" type="text" inputmode="numeric" value="0">
+<label for="rc_active">Status</label><select id="rc_active"><option value="1">Active</option><option value="0">Off</option></select>
+<div class="acts"><button class="btn">Save code</button><button class="btn ghost" type="reset">Clear</button></div></form><div id="reflist"></div>
+<h2 style="margin-top:34px">Teams <em>registrations</em></h2><div class="acts"><button class="btn ghost" type="button" id="tr_csv">CSV download</button></div><div id="reglist"></div></section>
 </div>
 </main>
 <div id="fx" aria-hidden="true"></div>
@@ -384,14 +391,26 @@ $("tr").onsubmit=async e=>{e.preventDefault();
  try{const tour={id:tourEdit,open:$("tr_open").value!=="0",soon:$("tr_open").value==="soon"};for(const k of TF)tour[k]=$("tr_"+k).value.trim();
   if($("tr_photo").files[0])tour.photo=await shrink($("tr_photo").files[0],1000,1000);
   await call("saveTour",{tour});$("tr").reset();toast("Saved ✓")}catch(x){toast(x.message)}};
+$("rc").onsubmit=async e=>{e.preventDefault();
+ try{await call("saveRef",{ref:{code:$("rc_code").value,owner:$("rc_owner").value.trim(),type:$("rc_type").value,value:$("rc_value").value,active:$("rc_active").value==="1"}});$("rc").reset();toast("Saved ✓")}catch(x){toast(x.message)}};
+function showRefs(list){
+ $("reflist").replaceChildren(...(list.length?list.map(c=>{const d=el("div","","row"),a=el("div","","acts"),used=regs.filter(x=>x.ref===c.code),done=used.filter(x=>x.status==="confirmed").length;
+  d.append(el("h3",c.code+" · "+c.owner),el("p",(c.value?(c.type==="pct"?c.value+"%":"₹"+c.value)+" discount":"Discount ഇല്ല")+" · "+(c.active?"Active":"Off"),"mu"),el("p",done+" confirmed referrals"+(used.length>done?" · "+(used.length-done)+" pending":""),"mu"));
+  if(used.length)d.append(el("p",used.map(x=>x.team+(x.status==="confirmed"?"":" (pending)")).join(", "),"mu"));
+  a.append(btn("Edit",()=>{$("rc_code").value=c.code;$("rc_owner").value=c.owner;$("rc_type").value=c.type;$("rc_value").value=c.value;$("rc_active").value=c.active?"1":"0";$("rc").scrollIntoView()}),btn("Delete",()=>call("delRef",{code:c.code}).catch(x=>toast(x.message)),true));
+  d.append(a);return d}):[el("p","ഇതുവരെ referral code ഇല്ല.","mu")]));
+}
 function showTours(r){
  regs=r.regs||[];
+ showRefs(r.refs||[]);
  $("trlist").replaceChildren(...(r.tours||[]).map(t=>{const d=el("div","","row"),a=el("div","","acts"),n=regs.filter(x=>x.tour===t.id&&x.status==="confirmed").length;
   d.append(el("h3",t.name),el("p",(t.date||"Date TBA")+" · "+(t.fee?"₹"+t.fee:"Free")+" · "+n+"/"+t.slots+" teams · "+(t.soon?"Coming soon":!t.open?"Closed":t.opens&&new Date(t.opens+"+05:30")>Date.now()?"Opens "+t.opens.replace("T"," "):"Open"),"mu"));
   a.append(btn("Edit",()=>{tourEdit=t.id;for(const k of TF)$("tr_"+k).value=t[k]??"";$("tr_open").value=t.soon?"soon":t.open?"1":"0";$("tr_photo").value="";$("tr").scrollIntoView()}),btn("Delete",()=>call("delTour",{id:t.id}).catch(x=>toast(x.message)),true));
   d.append(a);return d}));
  $("reglist").replaceChildren(...(regs.length?regs.map(x=>{const d=el("div","","row"),a=el("div","","acts"),ok=x.status==="confirmed";
   d.append(el("h3",x.team),el("p",x.tname+" · "+(ok?(x.fee?"PAID ₹"+x.paid:"FREE"):"PENDING")+" · "+when(x.created),"mu"),el("p",x.leader+" · "+x.phone),el("p",x.players.map(p=>p.name+" ("+p.uid+")").join(", "),"mu"));
+  if(x.ref)d.append(el("p","Referral: "+x.ref+" ("+x.refOwner+") · ₹"+x.discount+" off","mu"));
+  if(x.edited)d.append(el("p","Edited "+when(x.edited),"mu"));
   if(x.utr||x.order)d.append(el("p",[x.utr&&"UTR "+x.utr,x.order,x.method].filter(Boolean).join(" · "),"mu"));
   for(const[h,label]of[[x.instagram,"Leader"],[x.teamInstagram,"Team"]])if(h){const l=el("a",label+" @"+h+" ");l.href="https://instagram.com/"+encodeURIComponent(h);l.target="_blank";l.rel="noopener";l.style.color="var(--gold)";d.append(l)}
   const page=el("a","Invoice / status","btn ghost");page.href="/registration?id="+x.id+"&k="+x.key;page.target="_blank";page.style.textDecoration="none";a.append(page);
@@ -400,7 +419,7 @@ function showTours(r){
   a.append(btn("Delete",()=>call("regDel",{id:x.id}).catch(e=>toast(e.message)),true));d.append(a);return d}):[el("p","ഇതുവരെ registration ഇല്ല.","mu")]));
 }
 $("tr_csv").onclick=()=>{const q=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
- const text="\uFEFF"+["invoice,tournament,team,leader,phone,instagram,team_instagram,players,status,fee,utr,time",...regs.map(x=>[x.no,x.tname,x.team,x.leader,x.phone,x.instagram,x.teamInstagram,x.players.map(p=>p.name+" "+p.uid).join("; "),x.status,x.fee,x.utr,when(x.created)].map(q).join(","))].join("\r\n");
+ const text="\uFEFF"+["invoice,tournament,team,leader,phone,instagram,team_instagram,players,status,fee,utr,time,referral,referrer,discount",...regs.map(x=>[x.no,x.tname,x.team,x.leader,x.phone,x.instagram,x.teamInstagram,x.players.map(p=>p.name+" "+p.uid).join("; "),x.status,x.fee,x.utr,when(x.created),x.ref,x.refOwner,x.discount].map(q).join(","))].join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));a.download="team-rexo-registrations.csv";document.body.append(a);a.click();a.remove()};
 // ---- Leaders ----
 let person="";

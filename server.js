@@ -235,6 +235,7 @@ async function api(req, url, body, ip) {
   if (route === "POST /api/reg") return tours.status(body, ip);
   if (route === "POST /api/reg-edit") return tours.edit(body, ip);
   if (route === "POST /api/reg-find") return tours.lookup(body, ip);
+  if (route === "POST /api/reg-dl") return tours.downloaded(body, ip);
   if (route === "POST /api/ref") return tours.refCheck(body, ip);
   if (route === "POST /api/fg-webhook") return tours.webhook(body, ip);
   if (route === "POST /api/ff") {

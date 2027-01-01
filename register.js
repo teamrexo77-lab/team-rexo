@@ -62,6 +62,8 @@ function head(title,text,icon){const h=el("div","");h.style.textAlign="center";h
 function tick(){const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg");s.id="tick";s.setAttribute("viewBox","0 0 100 100");
  for(const[t,a]of[["circle",{cx:50,cy:50,r:48}],["path",{d:"M28 52l15 15 30-33"}]]){const n=document.createElementNS(ns,t);for(const k in a)n.setAttribute(k,a[k]);n.setAttribute("fill","none");n.setAttribute("stroke","#3ecf8e");n.setAttribute("stroke-width",t==="path"?"7":"4");n.setAttribute("stroke-linecap","round");s.append(n)}return s}
 let shown="",timer=0;
+// admin panel-ൽ നിന്ന് തുറന്നാൽ ഈ phone-ൽ save ചെയ്യില്ല, download എണ്ണില്ല
+const adminView=new URLSearchParams(location.search).has("a");
 function editForm(r,id,k){
  const f=el("form","","card");f.noValidate=true;f.append(el("h3","Details edit ചെയ്യാം"));
  const input=(value,hint,max)=>{const x=el("input","");x.value=value;x.placeholder=hint;x.maxLength=max;x.setAttribute("aria-label",hint);f.append(x);return x};
@@ -92,7 +94,7 @@ function draw(r,id,k){
  if(ok){
   if(r.note){const n=el("div","","card");n.append(el("b","Admin message"),el("p",r.note));n.lastChild.style.whiteSpace="pre-line";acts.append(n)}
   button("⬇ Invoice download (PDF)","btn go",async b=>{const label=b.textContent;b.disabled=true;b.textContent="PDF ഉണ്ടാക്കുന്നു…";
-   try{await invoicePDF(r)}catch(e){alert("PDF ഉണ്ടാക്കാൻ പറ്റിയില്ല. ഒന്നുകൂടി ശ്രമിക്കൂ.")}b.disabled=false;b.textContent=label});
+   try{await invoicePDF(r);if(!adminView)post("/api/reg-dl",r.readonly?{id:r.id,s:new URLSearchParams(location.search).get("s")}:{id,k}).catch(()=>{})}catch(e){alert("PDF ഉണ്ടാക്കാൻ പറ്റിയില്ല. ഒന്നുകൂടി ശ്രമിക്കൂ.")}b.disabled=false;b.textContent=label});
   button("🔗 Share link","btn ghost go",async b=>{if(navigator.share){try{await navigator.share({title:"TEAM REXO · "+r.no,url:shareUrl});return}catch(e){if(e.name==="AbortError")return}}copy(b,shareUrl)});
   acts.append(el("p","Share link തുറക്കുന്നവർക്ക് കാണാനും PDF എടുക്കാനും മാത്രം പറ്റും. Edit ചെയ്യാൻ പറ്റില്ല.","mu"))
  }else if(!expired&&r.checkoutUrl)acts.append(link("₹ "+(r.payable||r.fee)+" അടയ്ക്കാം →",r.checkoutUrl,"btn go"));
@@ -131,7 +133,7 @@ async function status(){
  if(q.has("find")||!id||!(k||shared))return findForm();
  let tries=0;
  const load=async()=>{
-  try{const{reg}=await post("/api/reg",shared?{id,s:shared}:{id,k});if(!shared)remember(reg.tour,{id,k});if(shown!=="editing")draw(reg,id,k);if(reg.status==="confirmed"||reg.gateway==="expired")return}
+  try{const{reg}=await post("/api/reg",shared?{id,s:shared}:{id,k});if(!shared&&!adminView)remember(reg.tour,{id,k});if(shown!=="editing")draw(reg,id,k);if(reg.status==="confirmed"||reg.gateway==="expired")return}
   catch(x){if(!shown&&/കണ്ടില്ല/.test(x.message))return findForm()}
   if(++tries<120)setTimeout(load,tries<60?5000:15000);
  };

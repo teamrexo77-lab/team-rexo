@@ -85,12 +85,12 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
   };
   const view = async r => {
     const t = ((await readState()).tours || []).find(x => x.id === r.tour);
-    const { key, refOwner, ...rest } = r;
+    const { key, refOwner, downloads, ...rest } = r;
     return { ...rest, note: r.status === "confirmed" ? t?.note || "" : "", share: shareToken(r), editLeft: editLeft(r) };
   };
   // share link: കാണാൻ മാത്രം; phone മറച്ച്, admin message (room ID/password) ഇല്ലാതെ
   const publicView = r => {
-    const { key, refOwner, ref, checkoutUrl, order, ...rest } = r;
+    const { key, refOwner, ref, checkoutUrl, order, downloads, ...rest } = r;
     return { ...rest, phone: "••••••" + r.phone.slice(-4), note: "", readonly: true };
   };
 
@@ -120,6 +120,15 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
     const now = Date.now(), list = (await db.listRegs()).filter(r => r.phone === phone && holds(r, now) && match(r));
     if (!list.length) throw bad(404, "ഈ വിവരങ്ങളിൽ registration കണ്ടില്ല");
     return { ok: true, regs: list.sort((a, b) => b.created - a.created).map(r => ({ id: r.id, k: r.key, tour: r.tour, tname: r.tname, team: r.team })) };
+  }
+
+  // invoice download എണ്ണം (admin panel-ന്)
+  async function downloaded(body, ip) {
+    if (await limited("tdl:" + ip, 30, 600000)) return { ok: true };
+    const r = await get(str(body.id, 30));
+    if (!r || !(body.s ? same(shareToken(r), str(body.s, 40)) : same(r.key, str(body.k, 40)))) throw bad(404, "Registration കണ്ടില്ല");
+    if (r.status === "confirmed") await db.setReg({ ...r, downloads: (r.downloads || 0) + 1 });
+    return { ok: true };
   }
 
   async function edit(body, ip) {
@@ -202,5 +211,5 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
     if (a === "regDel") await db.delReg(str(body.id, 30));
   }
 
-  return { cleanTour, cleanRef, publicTours, register, status, webhook, admin, refCheck, edit, lookup };
+  return { cleanTour, cleanRef, publicTours, register, status, webhook, admin, refCheck, edit, lookup, downloaded };
 };

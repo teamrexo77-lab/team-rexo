@@ -279,11 +279,13 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
 <label for="rc_value">Discount (വേണ്ടെങ്കിൽ 0)</label><input id="rc_value" type="text" inputmode="numeric" value="0">
 <label for="rc_active">Status</label><select id="rc_active"><option value="1">Active</option><option value="0">Off</option></select>
 <div class="acts"><button class="btn">Save code</button><button class="btn ghost" type="reset">Clear</button></div></form><div id="reflist"></div>
+<h2 style="margin-top:34px">Summary <em>ആകെ കണക്ക്</em></h2><div id="sumlist"></div>
 <h2 style="margin-top:34px">Teams <em>registrations</em></h2><div class="acts"><button class="btn ghost" type="button" id="tr_csv">CSV download</button></div><div id="reglist"></div></section>
 </div>
 </main>
 <div id="fx" aria-hidden="true"></div>
 <p id="toast" role="status" hidden></p>
+<script src="/invoice.js"></script>
 <script src="config.js"></script>
 <script src="themes.js"></script>
 <script>
@@ -400,9 +402,18 @@ function showRefs(list){
   a.append(btn("Edit",()=>{$("rc_code").value=c.code;$("rc_owner").value=c.owner;$("rc_type").value=c.type;$("rc_value").value=c.value;$("rc_active").value=c.active?"1":"0";$("rc").scrollIntoView()}),btn("Delete",()=>call("delRef",{code:c.code}).catch(x=>toast(x.message)),true));
   d.append(a);return d}):[el("p","ഇതുവരെ referral code ഇല്ല.","mu")]));
 }
+function showSummary(list){
+ const row=(title,lines)=>{const d=el("div","","row");d.append(el("h3",title),...lines.map(t=>el("p",t,"mu")));return d};
+ const stats=l=>{const ok=l.filter(x=>x.status==="confirmed"),money=ok.reduce((n,x)=>n+(x.paid||0),0),dl=ok.reduce((n,x)=>n+(x.downloads||0),0),got=ok.filter(x=>x.downloads).length;
+  return{ok,lines:["Confirmed teams: "+ok.length+(l.length>ok.length?" · Pending: "+(l.length-ok.length):""),"കിട്ടിയ തുക: ₹"+money,"Invoice download: "+dl+" തവണ ("+got+" team)"]}};
+ const names=[...new Set(list.map(x=>x.tname))];
+ $("sumlist").replaceChildren(row("ആകെ",stats(list).lines),...names.map(n=>{const s=stats(list.filter(x=>x.tname===n));return row(n,[...s.lines,...s.ok.map((x,i)=>(i+1)+". "+x.team+" · "+x.leader+" · "+(x.paid?"₹"+x.paid:"Free"))])}),
+  el("p","തുക website-ൽ രേഖപ്പെടുത്തിയത് ആണ്. FamPay statement-മായി ഒത്തുനോക്കൂ. Delete ചെയ്ത registration ഇതിൽ വരില്ല.","mu"));
+}
 function showTours(r){
  regs=r.regs||[];
  showRefs(r.refs||[]);
+ showSummary(regs);
  $("trlist").replaceChildren(...(r.tours||[]).map(t=>{const d=el("div","","row"),a=el("div","","acts"),n=regs.filter(x=>x.tour===t.id&&x.status==="confirmed").length;
   d.append(el("h3",t.name),el("p",(t.date||"Date TBA")+" · "+(t.fee?"₹"+t.fee:"Free")+" · "+n+"/"+t.slots+" teams · "+(t.soon?"Coming soon":!t.open?"Closed":t.opens&&new Date(t.opens+"+05:30")>Date.now()?"Opens "+t.opens.replace("T"," "):"Open"),"mu"));
   a.append(btn("Edit",()=>{tourEdit=t.id;for(const k of TF)$("tr_"+k).value=t[k]??"";$("tr_open").value=t.soon?"soon":t.open?"1":"0";$("tr_photo").value="";$("tr").scrollIntoView()}),btn("Delete",()=>call("delTour",{id:t.id}).catch(x=>toast(x.message)),true));
@@ -413,7 +424,8 @@ function showTours(r){
   if(x.edited)d.append(el("p","Edited "+when(x.edited),"mu"));
   if(x.utr||x.order)d.append(el("p",[x.utr&&"UTR "+x.utr,x.order,x.method].filter(Boolean).join(" · "),"mu"));
   for(const[h,label]of[[x.instagram,"Leader"],[x.teamInstagram,"Team"]])if(h){const l=el("a",label+" @"+h+" ");l.href="https://instagram.com/"+encodeURIComponent(h);l.target="_blank";l.rel="noopener";l.style.color="var(--gold)";d.append(l)}
-  const page=el("a","Invoice / status","btn ghost");page.href="/registration?id="+x.id+"&k="+x.key;page.target="_blank";page.style.textDecoration="none";a.append(page);
+  const page=el("a","Registration page","btn ghost");page.href="/registration?a=1&id="+x.id+"&k="+x.key;page.target="_blank";page.style.textDecoration="none";a.append(page);
+  if(ok){a.append(btn("Invoice PDF",()=>invoicePDF(x).catch(()=>toast("PDF ഉണ്ടാക്കാൻ പറ്റിയില്ല"))));d.append(el("p","Team invoice download: "+(x.downloads||0)+" തവണ","mu"))}
   if(!ok){a.append(btn("Check payment",()=>call("regCheck",{id:x.id}).catch(e=>toast(e.message))));
    if(x.fee)a.append(btn("Mark PAID",()=>{const utr=prompt("FamPay-ൽ പണം വന്നത് ഉറപ്പാക്കിയ ശേഷം UTR / reference അടിക്കൂ");if(utr&&utr.trim())return call("regConfirm",{id:x.id,utr:utr.trim()}).catch(e=>toast(e.message))}))}
   a.append(btn("Delete",()=>call("regDel",{id:x.id}).catch(e=>toast(e.message)),true));d.append(a);return d}):[el("p","ഇതുവരെ registration ഇല്ല.","mu")]));

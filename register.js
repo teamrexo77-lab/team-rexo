@@ -14,7 +14,7 @@ async function form(){
  let t;
  try{const d=await(await fetch("/api/public")).json();t=(d.tours||[]).find(x=>x.id===new URLSearchParams(location.search).get("t"))}
  catch(e){return $("info").replaceChildren(el("p","Load ആയില്ല. Page refresh ചെയ്യൂ.","mu"))}
- if(!t||t.closed)return $("info").replaceChildren(el("p",t?"ഈ tournament-ന്റെ registration അടച്ചു.":"Tournament കണ്ടില്ല.","mu"),link("Tournaments കാണാം →","/tournaments","btn go"));
+ if(!t||t.closed||t.soon)return $("info").replaceChildren(el("p",t?(t.soon?t.name+" — Coming soon. Registration ഇതുവരെ തുറന്നിട്ടില്ല.":"ഈ tournament-ന്റെ registration അടച്ചു."):"Tournament കണ്ടില്ല.","mu"),link("Tournaments കാണാം →","/tournaments","btn go"));
  $("tn").textContent=t.name;
  const box=el("div","","card");
  box.append(kv("Event date",date(t.date)+(t.time?" · "+t.time:"")),kv("Last date",date(t.deadline||t.date)),kv("Team size",t.size+" players"),kv("Total slots",t.slots),kv("Registration fee",t.fee?"₹ "+t.fee:"Free"));

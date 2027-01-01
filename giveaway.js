@@ -44,11 +44,14 @@ function news(){
  const day=d=>new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"});
  $("tourlist").replaceChildren(...(data.tours.length?data.tours.map(t=>{const c=el("div","","card");
   if(t.img){const i=el("img","");i.src="/img/"+encodeURIComponent(t.img);i.alt=t.name;i.loading="lazy";c.append(i)}
-  c.append(el("h3",t.name),el("p",day(t.date)+(t.time?" · "+t.time:""),"tag"),el("p",(t.fee?"Fee ₹ "+t.fee:"Free entry")+" · "+t.size+" players · "+t.slots+" slots · Last date "+day(t.deadline||t.date),"mu"));
+  const last=t.deadline||t.date;
+  c.append(el("h3",t.name),el("p",t.date?day(t.date)+(t.time?" · "+t.time:""):"Event date ഉടൻ അറിയിക്കും","tag"),el("p",(t.fee?"Fee ₹ "+t.fee:"Free entry")+" · "+t.size+" players · "+t.slots+" slots"+(last?" · Last date "+day(last):""),"mu"));
   if(t.prize)c.append(el("p","🏆 "+t.prize,"tag"));
   if(t.details){const p=el("p",t.details,"mu");p.style.whiteSpace="pre-line";c.append(p)}
   if(t.fee)c.append(el("p","⚠️ NO REFUND (tournament cancel ആയാൽ മാത്രം refund)","tag"));
-  if(t.closed)c.append(el("p","Registration closed","mu"));
+  if(t.soon){c.append(el("p","COMING SOON","soon"));
+   if(t.opens)c.append(el("p","Registration തുറക്കുന്നത്: "+new Date(t.opens+"+05:30").toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric",hour:"numeric",minute:"2-digit"}),"tag"))}
+  else if(t.closed)c.append(el("p","Registration closed","mu"));
   else{const a=el("a",t.fee?"Register Now · ₹ "+t.fee+" →":"Register Now · Free →","btn");a.href="/register?t="+encodeURIComponent(t.id);a.style.cssText="display:block;text-align:center;text-decoration:none;margin-top:14px";c.append(a)}
   return reveal(c)}):[el("p","ഇപ്പോൾ tournament ഇല്ല. ഉടൻ വരും.","mu")]));
 }

@@ -12,13 +12,18 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
 
   function cleanTour(t) {
     const out = { name: str(t.name, 80), date: isDate(t.date), time: str(t.time, 20), deadline: isDate(t.deadline), details: str(t.details, 1200), rules: str(t.rules, 3000),
-      fee: int(t.fee, 0, 5000), prize: str(t.prize, 200), size: int(t.size, 1, 6), slots: int(t.slots, 1, 200), note: str(t.note, 500), open: t.open !== false };
-    if (!out.name || !out.date) throw bad(400, "പേരും തീയതിയും വേണം");
+      fee: int(t.fee, 0, 5000), prize: str(t.prize, 200), size: int(t.size, 1, 6), slots: int(t.slots, 1, 200), note: str(t.note, 500), open: t.open !== false, soon: t.soon === true, opens: /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(t.opens) ? t.opens : "" };
+    if (!out.name || (!out.date && !out.soon && !out.opens)) throw bad(400, "പേരും തീയതിയും വേണം (Coming soon ആണെങ്കിൽ തീയതി പിന്നീട് ഇടാം)");
     // Online Gaming Act 2025: fee വാങ്ങി സമ്മാനം കൊടുക്കുന്നത് നിരോധിച്ച "online money game" ആകാം
     if (out.fee && out.prize) throw bad(400, "Fee ഉള്ള tournament-ൽ prize വെക്കാൻ പറ്റില്ല (Online Gaming Act 2025). Fee 0 ആക്കൂ, അല്ലെങ്കിൽ prize ഒഴിവാക്കൂ");
     return out;
   }
-  const publicTours = s => (s.tours || []).map(({ note, ...t }) => ({ ...t, closed: !t.open || (t.deadline || t.date) < today() }));
+  const nowIST = () => new Date(Date.now() + 19800000).toISOString().slice(0, 16);
+  const publicTours = s => (s.tours || []).map(({ note, ...t }) => {
+    // Coming soon: admin അങ്ങനെ വെച്ചാൽ, അല്ലെങ്കിൽ തുറക്കുന്ന സമയം ആകുന്നതുവരെ
+    const soon = !!t.soon || (t.opens || "") > nowIST();
+    return { ...t, soon, closed: !soon && (!t.open || !t.date || (t.deadline || t.date) < today()) };
+  });
   const holds = (r, now) => r.status === "confirmed" || now - r.created < HOLD;
 
   async function fg(url, options) {
@@ -61,7 +66,7 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
     if (await limited("treg:" + ip, 6, 3600000) || await limited("treg:all", 150, 3600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
     if (body.website) throw bad(400, "Bad request");
     const t = publicTours(await readState(true)).find(x => x.id === body.tour);
-    if (!t || t.closed) throw bad(410, "Registration അടച്ചു");
+    if (!t || t.closed || t.soon) throw bad(410, t?.soon ? "Registration ഇതുവരെ തുറന്നിട്ടില്ല" : "Registration അടച്ചു");
     const insta = v => str(v, 31).replace(/^@/, "");
     const reg = { team: str(body.team, 30), leader: str(body.leader, 40), instagram: insta(body.instagram), teamInstagram: insta(body.teamInstagram), phone: str(body.phone, 16).replace(/[\s-]/g, "").replace(/^\+91/, ""),
       players: (Array.isArray(body.players) ? body.players : []).slice(0, t.size).map(p => ({ name: str(p?.name, 30), uid: str(p?.uid, 12) })) };

@@ -258,7 +258,7 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
  <section><h2>Tournament <em>registration</em></h2><p class="mu">Fee ഉള്ള tournament-ൽ prize വെക്കാൻ പറ്റില്ല (Online Gaming Act 2025). <a href="/tournaments" target="_blank" style="color:var(--gold)">Page തുറക്കുക →</a></p>
  <form id="tr">
  <label for="tr_name">Tournament പേര്</label><input id="tr_name" type="text" maxlength="80" required>
- <label for="tr_date">Event തീയതി</label><input id="tr_date" type="text" placeholder="YYYY-MM-DD" required>
+ <label for="tr_date">Event തീയതി</label><input id="tr_date" type="text" placeholder="YYYY-MM-DD">
  <label for="tr_time">സമയം (ഉദാ: 8:00 PM)</label><input id="tr_time" type="text" maxlength="20">
  <label for="tr_deadline">Registration അവസാന തീയതി</label><input id="tr_deadline" type="text" placeholder="YYYY-MM-DD">
  <label for="tr_fee">Registration fee ₹ (free = 0)</label><input id="tr_fee" type="text" inputmode="numeric" value="0">
@@ -268,7 +268,8 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
  <label for="tr_details">വിവരങ്ങൾ</label><textarea id="tr_details" maxlength="1200"></textarea>
  <label for="tr_rules">Rules (ഓരോ വരിയിൽ ഒന്ന്; ഒഴിച്ചിട്ടാൽ default rules)</label><textarea id="tr_rules" maxlength="3000"></textarea>
  <label for="tr_note">Confirmed teams-ന് മാത്രം message (Room ID / password)</label><textarea id="tr_note" maxlength="500"></textarea>
- <label for="tr_open">Registration</label><select id="tr_open"><option value="1">Open</option><option value="0">Closed</option></select>
+ <label for="tr_open">Registration</label><select id="tr_open"><option value="1">Open</option><option value="soon">Coming soon</option><option value="0">Closed</option></select>
+ <label for="tr_opens">Registration തനിയെ തുറക്കേണ്ട തീയതി, സമയം (optional; അതുവരെ Coming soon)</label><input id="tr_opens" type="datetime-local">
  <label for="tr_photo">Photo (optional)</label><input id="tr_photo" type="file" accept="image/*">
  <div class="acts"><button class="btn">Save tournament</button><button class="btn ghost" type="reset">Clear / പുതിയത്</button></div></form><div id="trlist"></div>
  <h2 style="margin-top:34px">Teams <em>registrations</em></h2><div class="acts"><button class="btn ghost" type="button" id="tr_csv">CSV download</button></div><div id="reglist"></div></section>
@@ -377,17 +378,17 @@ zone("af",async()=>{await call("addNames",{list:$("a_names").value.split("\n")})
 // ---- Tournament ----
 let tourEdit="",regs=[];
 for(const k of["tr_date","tr_deadline"]){$(k).type="date"}
-const TF=["name","date","time","deadline","fee","prize","size","slots","details","rules","note"];
+const TF=["opens","name","date","time","deadline","fee","prize","size","slots","details","rules","note"];
 $("tr").onreset=()=>{tourEdit=""};
 $("tr").onsubmit=async e=>{e.preventDefault();
- try{const tour={id:tourEdit,open:$("tr_open").value==="1"};for(const k of TF)tour[k]=$("tr_"+k).value.trim();
+ try{const tour={id:tourEdit,open:$("tr_open").value!=="0",soon:$("tr_open").value==="soon"};for(const k of TF)tour[k]=$("tr_"+k).value.trim();
   if($("tr_photo").files[0])tour.photo=await shrink($("tr_photo").files[0],1000,1000);
   await call("saveTour",{tour});$("tr").reset();toast("Saved ✓")}catch(x){toast(x.message)}};
 function showTours(r){
  regs=r.regs||[];
  $("trlist").replaceChildren(...(r.tours||[]).map(t=>{const d=el("div","","row"),a=el("div","","acts"),n=regs.filter(x=>x.tour===t.id&&x.status==="confirmed").length;
-  d.append(el("h3",t.name),el("p",t.date+" · "+(t.fee?"₹"+t.fee:"Free")+" · "+n+"/"+t.slots+" teams · "+(t.open?"Open":"Closed"),"mu"));
-  a.append(btn("Edit",()=>{tourEdit=t.id;for(const k of TF)$("tr_"+k).value=t[k]??"";$("tr_open").value=t.open?"1":"0";$("tr_photo").value="";$("tr").scrollIntoView()}),btn("Delete",()=>call("delTour",{id:t.id}).catch(x=>toast(x.message)),true));
+  d.append(el("h3",t.name),el("p",(t.date||"Date TBA")+" · "+(t.fee?"₹"+t.fee:"Free")+" · "+n+"/"+t.slots+" teams · "+(t.soon?"Coming soon":!t.open?"Closed":t.opens&&new Date(t.opens+"+05:30")>Date.now()?"Opens "+t.opens.replace("T"," "):"Open"),"mu"));
+  a.append(btn("Edit",()=>{tourEdit=t.id;for(const k of TF)$("tr_"+k).value=t[k]??"";$("tr_open").value=t.soon?"soon":t.open?"1":"0";$("tr_photo").value="";$("tr").scrollIntoView()}),btn("Delete",()=>call("delTour",{id:t.id}).catch(x=>toast(x.message)),true));
   d.append(a);return d}));
  $("reglist").replaceChildren(...(regs.length?regs.map(x=>{const d=el("div","","row"),a=el("div","","acts"),ok=x.status==="confirmed";
   d.append(el("h3",x.team),el("p",x.tname+" · "+(ok?(x.fee?"PAID ₹"+x.paid:"FREE"):"PENDING")+" · "+when(x.created),"mu"),el("p",x.leader+" · "+x.phone),el("p",x.players.map(p=>p.name+" ("+p.uid+")").join(", "),"mu"));

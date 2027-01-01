@@ -54,3 +54,9 @@ TEAM REXO is a player guild and is not affiliated with Garena.
 - `/names` — name maker, names list (reserve, copy)
 - `/tournaments` — admin panel > Zone > type "Tournament"
 - Home page updates: admin panel > Zone > Update / Upcoming (photo optional)
+
+## Tournament registration
+- Admin panel > Cup tab: tournament ഉണ്ടാക്കാം / edit ചെയ്യാം; registrations കാണാം, CSV
+- `/register?t=<id>` form, `/registration` status + invoice (`invoice.docx` template)
+- Fee ഉള്ളതിന് `FAMGATEWAY_API_KEY` env var വേണം (repo-യിൽ ഇടരുത്). Payment server-side verify ചെയ്യും
+- Fee ഉള്ള tournament-ൽ prize അനുവദിക്കില്ല (Online Gaming Act 2025)

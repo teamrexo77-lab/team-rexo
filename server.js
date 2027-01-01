@@ -56,6 +56,16 @@ function firestore(sa) {
         all = all.concat((d.documents || []).map(open).filter(Boolean)); page = d.nextPageToken || ""; } while (page);
       return all;
     },
+    addReg: r => call("POST", "/registrations?documentId=" + r.id, wrap(r)),
+    setReg: r => call("PATCH", "/registrations/" + r.id, wrap(r)),
+    getReg: async id => { const d = await call("GET", "/registrations/" + id); return d && open(d); },
+    delReg: id => call("DELETE", "/registrations/" + encodeURIComponent(id)),
+    listRegs: async () => {
+      let all = [], page = "";
+      do { const d = await call("GET", "/registrations?pageSize=300" + (page && "&pageToken=" + encodeURIComponent(page))) || {};
+        all = all.concat((d.documents || []).map(open).filter(Boolean)); page = d.nextPageToken || ""; } while (page);
+      return all;
+    },
     listApps: async () => {
       let all = [], page = "";
       do { const d = await call("GET", "/applications?pageSize=300" + (page && "&pageToken=" + encodeURIComponent(page))) || {};
@@ -67,7 +77,8 @@ function firestore(sa) {
 function memory() {
   let state = null; const apps = new Map(), imgs = new Map(), claims = new Map();
   let saved = {}; const counts = new Map();
-  return { addClaim: async c => { if (!claims.has(c.id)) claims.set(c.id, c); }, delClaim: async id => claims.delete(id), listClaims: async () => [...claims.values()], bump: async k => { counts.set(k, (counts.get(k) || 0) + 1); return counts.get(k); }, getSessions: async () => saved, setSessions: async o => { saved = o; }, setImg: async (id, d) => imgs.set(id, d), getImg: async id => imgs.get(id), delImg: async id => imgs.delete(id), getState: async () => state, setState: async s => { state = s; }, addApp: async a => apps.set(a.id, a), delApp: async id => apps.delete(id), listApps: async () => [...apps.values()] };
+  const regs = new Map();
+  return { addReg: async r => regs.set(r.id, structuredClone(r)), setReg: async r => regs.set(r.id, structuredClone(r)), getReg: async id => structuredClone(regs.get(id)), delReg: async id => regs.delete(id), listRegs: async () => structuredClone([...regs.values()]), addClaim: async c => { if (!claims.has(c.id)) claims.set(c.id, c); }, delClaim: async id => claims.delete(id), listClaims: async () => [...claims.values()], bump: async k => { counts.set(k, (counts.get(k) || 0) + 1); return counts.get(k); }, getSessions: async () => saved, setSessions: async o => { saved = o; }, setImg: async (id, d) => imgs.set(id, d), getImg: async id => imgs.get(id), delImg: async id => imgs.delete(id), getState: async () => state, setState: async s => { state = s; }, addApp: async a => apps.set(a.id, a), delApp: async id => apps.delete(id), listApps: async () => [...apps.values()] };
 }
 const db = SERVICE_ACCOUNT ? firestore(JSON.parse(SERVICE_ACCOUNT)) : memory();
 
@@ -171,6 +182,8 @@ async function ffLookup(uid) {
   } catch (e) { console.error("ff lookup " + e.message); return null; }
 }
 
+const tours = require("./tours")({ db, bad, str, serial: fn => serial(fn), limited: (...a) => limited(...a), readState: f => readState(f), site: () => SITE });
+
 // ---------- API ----------
 async function api(req, url, body, ip) {
   const now = Date.now(), route = req.method + " " + url.pathname;
@@ -178,7 +191,7 @@ async function api(req, url, body, ip) {
     const s = await readState();
     return { ok: true, cfg: lightBanner(s.cfg), members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways.map(({ code, ...g }) => g),
       news: s.news || [], names: openNames(s).map(({ id, text, reserved }) => ({ id, text, reserved })), nameOpt: s.nameOpt || NAME_OPT,
-      taken: [...playerKeys(s)], zoneBanner: s.zoneBanner || "" };
+      taken: [...playerKeys(s)], zoneBanner: s.zoneBanner || "", tours: tours.publicTours(s) };
   }
   // പേര് കൊടുത്താൽ മാത്രം code; ആര് എടുത്തു എന്ന് save ചെയ്യും
   const m = url.pathname.match(/^\/api\/gifts\/([\w-]+)\/claim$/);
@@ -215,6 +228,9 @@ async function api(req, url, body, ip) {
     });
   }
   // Visitor-ന് in-game name മാത്രം
+  if (route === "POST /api/register") return tours.register(body, ip);
+  if (route === "POST /api/reg") return tours.status(body, ip);
+  if (route === "POST /api/fg-webhook") return tours.webhook(body, ip);
   if (route === "POST /api/ff") {
     const uid = str(body.uid, 20);
     if (!/^\d{8,12}$/.test(uid)) throw bad(400, "UID ശരിയല്ല");
@@ -285,6 +301,21 @@ async function api(req, url, body, ip) {
         if (a === "freeName") await db.delClaim("res_" + id).catch(() => {});
       }
       let oldImg = "";
+      if (a === "saveTour") {
+        const t = body.tour || {}, list = s.tours || [], old = list.find(x => x.id === t.id), photo = t.photo;
+        const n = { ...tours.cleanTour(t), id: old?.id || crypto.randomUUID(), img: old?.img || "" };
+        if (photo) {
+          if (!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 700000) throw bad(400, "ചിത്രം ശരിയല്ല");
+          oldImg = n.img; n.img = crypto.randomUUID(); await db.setImg(n.img, photo);
+        }
+        if (!old && list.length >= 20) throw bad(400, "20 tournament-ൽ കൂടുതൽ പറ്റില്ല. പഴയത് delete ചെയ്യൂ");
+        s.tours = old ? list.map(x => x.id === n.id ? n : x) : [n, ...list];
+      }
+      if (a === "delTour") {
+        if ((await db.listRegs()).some(r => r.tour === body.id && r.status === "confirmed")) throw bad(409, "Confirmed teams ഉണ്ട്. ആദ്യം അവ delete ചെയ്യൂ, അല്ലെങ്കിൽ registration അടയ്ക്കൂ");
+        oldImg = (s.tours || []).find(t => t.id === body.id)?.img || ""; s.tours = (s.tours || []).filter(t => t.id !== body.id);
+      }
+      await tours.admin(a, body);
       if (a === "addNews") {
         const n = cleanNews(body.news || {}), photo = body.news?.photo;
         if (!n.title) throw bad(400, "തലക്കെട്ട് വേണം");
@@ -328,7 +359,7 @@ async function api(req, url, body, ip) {
         }
       }
       if (a === "delPerson") { oldImg = (s.team.find(x => x.id === body.id) || {}).img || ""; s.team = s.team.filter(x => x.id !== body.id); }
-      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName", "saveZoneBanner", "delZoneBanner"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
+      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName", "saveZoneBanner", "delZoneBanner", "saveTour", "delTour"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
       if (oldImg) await db.delImg(oldImg).catch(e => console.error(e.message));
       await ffClean(now).catch(e => console.error(e.message));
       const apps = [];
@@ -336,7 +367,10 @@ async function api(req, url, body, ip) {
       const claims = [];
       for (const x of await db.listClaims()) if (now - x.time > 30 * 86400000) await db.delClaim(x.id); else claims.push(x);
       claims.sort((x, y) => y.time - x.time);
-      return { ok: true, claims, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || NAME_OPT, zoneBanner: s.zoneBanner || "", apps: apps.sort((x, y) => y.time - x.time) };
+      const regs = [];
+      for (const r of await db.listRegs()) if (r.status !== "confirmed" && now - r.created > 30 * 86400000) await db.delReg(r.id); else regs.push(r);
+      regs.sort((x, y) => y.created - x.created);
+      return { ok: true, claims, tours: s.tours || [], regs, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || NAME_OPT, zoneBanner: s.zoneBanner || "", apps: apps.sort((x, y) => y.time - x.time) };
     });
   }
   throw bad(404, "Not found");
@@ -349,7 +383,7 @@ const hashes = ["index.html", "admin.html"].flatMap(f => [...fs.readFileSync(pat
 const CSP = `default-src 'none'; script-src 'self' ${hashes.join(" ")}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 // Google-ൽ കാണിക്കേണ്ട പ്രധാന address
 const SITE = "https://team-rexo.vercel.app";
-const FILES = { "/": "index.html", "/index.html": "index.html", "/admin": "admin.html", "/admin.html": "admin.html", "/about": "about.html", "/about/rx-flash": "founder.html", "/giveaway": "giveaway.html", "/giveaway.js": "giveaway.js", "/names": "names.html", "/tournaments": "tournaments.html", "/config.js": "config.js", "/themes.js": "themes.js" };
+const FILES = { "/": "index.html", "/index.html": "index.html", "/admin": "admin.html", "/admin.html": "admin.html", "/about": "about.html", "/about/rx-flash": "founder.html", "/giveaway": "giveaway.html", "/giveaway.js": "giveaway.js", "/names": "names.html", "/tournaments": "tournaments.html", "/register": "register.html", "/registration": "registration.html", "/register.js": "register.js", "/config.js": "config.js", "/themes.js": "themes.js" };
 const imageCache = new Map();
 async function handler(req, res) {
   const headers = { "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "cache-control": "no-store", "content-security-policy": CSP,
@@ -360,13 +394,21 @@ async function handler(req, res) {
     const img = req.method === "GET" && url.pathname.match(/^\/img\/([\w-]+)$/);
     if (img) {
       // team-ൽ ഉള്ള ചിത്രങ്ങൾ മാത്രം കൊടുക്കും
-      const id = img[1], has = s => s.team.some(p => p.img === id) || Object.values(s.fest || {}).includes(id) || s.zoneBanner === id || (s.news || []).some(n => n.img === id);
+      const id = img[1], has = s => s.team.some(p => p.img === id) || Object.values(s.fest || {}).includes(id) || s.zoneBanner === id || (s.news || []).some(n => n.img === id) || (s.tours || []).some(t => t.img === id);
       const banner = async fresh => { const c = (await readState(fresh)).cfg; return c?.bannerImage && bannerId(c) === id ? c.bannerImage : ""; };
       const data = (id.startsWith("banner-") && (await banner() || (SERVERLESS && await banner(true)))) || (has(await readState()) || (SERVERLESS && has(await readState(true)))) && (imageCache.get(id) || await db.getImg(id));
       if (!data) return send(404, "text/plain", "Not found");
       imageCache.set(id, data);
       res.writeHead(200, { ...headers, "content-type": data.slice(5, data.indexOf(";")), "cache-control": "public, max-age=31536000, immutable" });
       return res.end(Buffer.from(data.slice(data.indexOf(",") + 1), "base64"));
+    }
+    if (req.method === "GET" && url.pathname === "/invoice.docx") {
+      const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",")[0].trim();
+      if (await limited("inv:" + ip, 30, 600000)) throw bad(429, "കുറച്ച് കഴിഞ്ഞ് ശ്രമിക്കൂ");
+      const r = await tours.find(str(url.searchParams.get("id"), 30), str(url.searchParams.get("k"), 40));
+      if (r.status !== "confirmed") throw bad(403, "Payment confirm ആയിട്ടില്ല");
+      res.writeHead(200, { ...headers, "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "content-disposition": `attachment; filename="${r.no}.docx"` });
+      return res.end(tours.invoice(r));
     }
     if (url.pathname.startsWith("/api/")) {
       const origin = req.headers.origin;

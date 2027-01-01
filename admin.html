@@ -136,14 +136,14 @@ h1 .w+.w span{animation:loop 7s cubic-bezier(.2,.9,.2,1) infinite both,fill 7s i
 #dash h2{font-size:34px;margin-bottom:16px}#dash h2 em{font-size:.6em}
 #dash section{max-width:none;border:0;padding:22px 16px}
 #dash section:not(.on){display:none}
-#dash input[type=text],#dash input[type=datetime-local],#dash select,#dash textarea,#dash input[type=file]{width:100%;min-height:48px;font-size:16px;background:var(--panel);color:var(--bone);border:1px solid var(--line);border-radius:10px;padding:11px 12px;color-scheme:dark}
+#dash input[type=text],#dash input[type=date],#dash input[type=datetime-local],#dash select,#dash textarea,#dash input[type=file]{width:100%;min-height:48px;font-size:16px;background:var(--panel);color:var(--bone);border:1px solid var(--line);border-radius:10px;padding:11px 12px;color-scheme:dark}
 #dash label{margin:16px 0 6px;font-size:14px}
 #dash .btn{min-height:48px;border-radius:10px;padding:12px 16px}
 #dash .acts .btn{flex:1 1 130px}
 #dash .row{border-radius:14px;padding:14px}#dash .row h3{font-size:21px;margin-bottom:2px}#dash .row .acts{margin-top:12px}
 #dash .row:hover{transform:none}
 #dash{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-#tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(6,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(7,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 #tabs button{position:relative;min-height:62px;background:none;border:0;border-top:3px solid transparent;color:var(--mu);font:700 11px/1.3 'DM Sans',Manjari,sans-serif;cursor:pointer}
 #tabs button span{display:block;font-size:21px}
 #tabs button[aria-selected=true]{color:var(--gold);border-top-color:var(--gold)}
@@ -247,7 +247,7 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
  <section><h2>Zone <em>/giveaway page</em></h2><p class="mu">Giveaway codes "Giveaway" tab-ൽ തന്നെ. <a href="/giveaway" target="_blank" style="color:var(--gold)">Page തുറക്കുക →</a></p>
 <h2 style="margin-top:34px">Banner <em>giveaway photo</em></h2><form id="zf"><label for="z_file">Code-കൾക്ക് മുകളിൽ കാണിക്കേണ്ട photo</label><input id="z_file" type="file" accept="image/*" required><img id="zprev" alt="" hidden style="width:100%;border-radius:12px;margin-top:10px">
 <div class="acts"><button class="btn">Upload</button></div></form><button class="btn ghost" type="button" id="zdel" hidden>Banner മാറ്റുക</button>
-<h2 style="margin-top:34px">News <em>Upcoming / Updates</em></h2><form id="nf"><label for="n_kind">വിഭാഗം</label><select id="n_kind" style="width:100%;padding:12px;background:var(--panel);color:var(--bone)"><option value="update">Game update</option><option value="soon">Upcoming</option><option value="tour">Tournament (/tournaments page)</option></select>
+<h2 style="margin-top:34px">News <em>Upcoming / Updates</em></h2><form id="nf"><label for="n_kind">വിഭാഗം</label><select id="n_kind" style="width:100%;padding:12px;background:var(--panel);color:var(--bone)"><option value="update">Game update</option><option value="soon">Upcoming</option></select>
 <label for="n_title">തലക്കെട്ട്</label><input id="n_title" type="text" required maxlength="80"><label for="n_text">വിവരണം</label><textarea id="n_text" maxlength="600"></textarea>
 <label for="n_date">തീയതി (optional)</label><input id="n_date" type="date"><label for="n_link">Link https://... (optional)</label><input id="n_link" type="text" maxlength="300">
 <label for="n_photo">Photo (optional)</label><input id="n_photo" type="file" accept="image/*">
@@ -255,6 +255,23 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
 <h2 style="margin-top:34px">Names <em>പേരുകൾ</em></h2><form id="of"><label for="o_tag">എല്ലാ പേരിനും മുന്നിൽ ചേർക്കേണ്ട അക്ഷരങ്ങൾ</label><input id="o_tag" type="text" maxlength="6">
 <div class="acts"><button class="btn">Save</button></div></form>
 <form id="af"><label for="a_names">പുതിയ പേരുകൾ (ഒരു line-ൽ ഒന്ന്, 12 അക്ഷരം വരെ)</label><textarea id="a_names" required></textarea><div class="acts"><button class="btn">Add names</button></div></form><div id="namerows"></div></section>
+ <section><h2>Tournament <em>registration</em></h2><p class="mu">Fee ഉള്ള tournament-ൽ prize വെക്കാൻ പറ്റില്ല (Online Gaming Act 2025). <a href="/tournaments" target="_blank" style="color:var(--gold)">Page തുറക്കുക →</a></p>
+ <form id="tr">
+ <label for="tr_name">Tournament പേര്</label><input id="tr_name" type="text" maxlength="80" required>
+ <label for="tr_date">Event തീയതി</label><input id="tr_date" type="text" placeholder="YYYY-MM-DD" required>
+ <label for="tr_time">സമയം (ഉദാ: 8:00 PM)</label><input id="tr_time" type="text" maxlength="20">
+ <label for="tr_deadline">Registration അവസാന തീയതി</label><input id="tr_deadline" type="text" placeholder="YYYY-MM-DD">
+ <label for="tr_fee">Registration fee ₹ (free = 0)</label><input id="tr_fee" type="text" inputmode="numeric" value="0">
+ <label for="tr_prize">Prize (fee 0 ആണെങ്കിൽ മാത്രം)</label><input id="tr_prize" type="text" maxlength="200">
+ <label for="tr_size">ഒരു team-ൽ players (1-6)</label><input id="tr_size" type="text" inputmode="numeric" value="4">
+ <label for="tr_slots">ആകെ team slots</label><input id="tr_slots" type="text" inputmode="numeric" value="12">
+ <label for="tr_details">വിവരങ്ങൾ</label><textarea id="tr_details" maxlength="1200"></textarea>
+ <label for="tr_rules">Rules (ഓരോ വരിയിൽ ഒന്ന്; ഒഴിച്ചിട്ടാൽ default rules)</label><textarea id="tr_rules" maxlength="3000"></textarea>
+ <label for="tr_note">Confirmed teams-ന് മാത്രം message (Room ID / password)</label><textarea id="tr_note" maxlength="500"></textarea>
+ <label for="tr_open">Registration</label><select id="tr_open"><option value="1">Open</option><option value="0">Closed</option></select>
+ <label for="tr_photo">Photo (optional)</label><input id="tr_photo" type="file" accept="image/*">
+ <div class="acts"><button class="btn">Save tournament</button><button class="btn ghost" type="reset">Clear / പുതിയത്</button></div></form><div id="trlist"></div>
+ <h2 style="margin-top:34px">Teams <em>registrations</em></h2><div class="acts"><button class="btn ghost" type="button" id="tr_csv">CSV download</button></div><div id="reglist"></div></section>
 </div>
 </main>
 <div id="fx" aria-hidden="true"></div>
@@ -316,7 +333,7 @@ function showGifts(list){$("glist").replaceChildren(...list.map(g=>{const r=el("
 async function call(action,extra){
  const r=await(await fetch("/api/admin",{method:"POST",headers:{authorization:"Bearer "+auth},body:JSON.stringify({action,...extra})})).json();
  if(!r.ok){if(/വീണ്ടും login/.test(r.error)){auth=null;leave();why(r.error)}throw new Error(r.error)}
- state=r;fest=r.fest||{};showWish();players=r.members||PLAYERS;showPlayers();showApps(r.apps);showGifts(r.giveaways);showTeam(r.team||[]);showClaims((r.claims||[]).filter(x=>!x.id.startsWith("res_")));showZone(r);return r;
+ state=r;fest=r.fest||{};showWish();players=r.members||PLAYERS;showPlayers();showApps(r.apps);showGifts(r.giveaways);showTeam(r.team||[]);showClaims((r.claims||[]).filter(x=>!x.id.startsWith("res_")));showZone(r);showTours(r);return r;
 }
 // ---- Festival wishes image ----
 let fest={};
@@ -357,6 +374,33 @@ hold($("zdel"),()=>call("delZoneBanner"));
 zone("nf",async()=>{await call("addNews",{news:{kind:$("n_kind").value,title:$("n_title").value,text:$("n_text").value,date:$("n_date").value,link:$("n_link").value.trim(),photo:$("n_photo").files[0]?await shrink($("n_photo").files[0],1000,1000):""}});$("nf").reset()});
 zone("of",()=>call("saveNameOpt",{tag:$("o_tag").value,style:"caps"}));
 zone("af",async()=>{await call("addNames",{list:$("a_names").value.split("\n")});$("af").reset()});
+// ---- Tournament ----
+let tourEdit="",regs=[];
+for(const k of["tr_date","tr_deadline"]){$(k).type="date"}
+const TF=["name","date","time","deadline","fee","prize","size","slots","details","rules","note"];
+$("tr").onreset=()=>{tourEdit=""};
+$("tr").onsubmit=async e=>{e.preventDefault();
+ try{const tour={id:tourEdit,open:$("tr_open").value==="1"};for(const k of TF)tour[k]=$("tr_"+k).value.trim();
+  if($("tr_photo").files[0])tour.photo=await shrink($("tr_photo").files[0],1000,1000);
+  await call("saveTour",{tour});$("tr").reset();toast("Saved ✓")}catch(x){toast(x.message)}};
+function showTours(r){
+ regs=r.regs||[];
+ $("trlist").replaceChildren(...(r.tours||[]).map(t=>{const d=el("div","","row"),a=el("div","","acts"),n=regs.filter(x=>x.tour===t.id&&x.status==="confirmed").length;
+  d.append(el("h3",t.name),el("p",t.date+" · "+(t.fee?"₹"+t.fee:"Free")+" · "+n+"/"+t.slots+" teams · "+(t.open?"Open":"Closed"),"mu"));
+  a.append(btn("Edit",()=>{tourEdit=t.id;for(const k of TF)$("tr_"+k).value=t[k]??"";$("tr_open").value=t.open?"1":"0";$("tr_photo").value="";$("tr").scrollIntoView()}),btn("Delete",()=>call("delTour",{id:t.id}).catch(x=>toast(x.message)),true));
+  d.append(a);return d}));
+ $("reglist").replaceChildren(...(regs.length?regs.map(x=>{const d=el("div","","row"),a=el("div","","acts"),ok=x.status==="confirmed";
+  d.append(el("h3",x.team),el("p",x.tname+" · "+(ok?(x.fee?"PAID ₹"+x.paid:"FREE"):"PENDING")+" · "+when(x.created),"mu"),el("p",x.leader+" · "+x.phone),el("p",x.players.map(p=>p.name+" ("+p.uid+")").join(", "),"mu"));
+  if(x.utr||x.order)d.append(el("p",[x.utr&&"UTR "+x.utr,x.order,x.method].filter(Boolean).join(" · "),"mu"));
+  for(const[h,label]of[[x.instagram,"Leader"],[x.teamInstagram,"Team"]])if(h){const l=el("a",label+" @"+h+" ");l.href="https://instagram.com/"+encodeURIComponent(h);l.target="_blank";l.rel="noopener";l.style.color="var(--gold)";d.append(l)}
+  const page=el("a","Invoice / status","btn ghost");page.href="/registration?id="+x.id+"&k="+x.key;page.target="_blank";page.style.textDecoration="none";a.append(page);
+  if(!ok){a.append(btn("Check payment",()=>call("regCheck",{id:x.id}).catch(e=>toast(e.message))));
+   if(x.fee)a.append(btn("Mark PAID",()=>{const utr=prompt("FamPay-ൽ പണം വന്നത് ഉറപ്പാക്കിയ ശേഷം UTR / reference അടിക്കൂ");if(utr&&utr.trim())return call("regConfirm",{id:x.id,utr:utr.trim()}).catch(e=>toast(e.message))}))}
+  a.append(btn("Delete",()=>call("regDel",{id:x.id}).catch(e=>toast(e.message)),true));d.append(a);return d}):[el("p","ഇതുവരെ registration ഇല്ല.","mu")]));
+}
+$("tr_csv").onclick=()=>{const q=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+ const text="\uFEFF"+["invoice,tournament,team,leader,phone,instagram,team_instagram,players,status,fee,utr,time",...regs.map(x=>[x.no,x.tname,x.team,x.leader,x.phone,x.instagram,x.teamInstagram,x.players.map(p=>p.name+" "+p.uid).join("; "),x.status,x.fee,x.utr,when(x.created)].map(q).join(","))].join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));a.download="team-rexo-registrations.csv";document.body.append(a);a.click();a.remove()};
 // ---- Leaders ----
 let person="";
 function showTeam(list){$("tlist").replaceChildren(...list.map(p=>{const r=el("div","","row"),a=el("div","","acts"),i=el("img","");
@@ -420,7 +464,7 @@ $("fffetch").onclick=async()=>{const b=$("fffetch"),uid=$("p_uid").value.trim();
 $("c_theme").onchange=e=>{setTheme(e.target.value);showWish();toast("Preview. Site-ൽ വരാൻ Save site ഞെക്കൂ.")};
 setTheme(DEFAULTS.theme);
 // ---- Tabs ----
-const TABS=[["⚙️","Site"],["👑","Leaders"],["🎁","Giveaway"],["👥","Players"],["📨","Apply"],["🆕","Zone"]];
+const TABS=[["⚙️","Site"],["👑","Leaders"],["🎁","Giveaway"],["👥","Players"],["📨","Apply"],["🆕","Zone"],["🏆","Cup"]];
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 const panes=[...$("dash").querySelectorAll("section")];
 function showTab(n){if(!panes[n])n=0;panes.forEach((s,i)=>s.classList.toggle("on",i===n));[...$("tabs").children].forEach((b,i)=>b.setAttribute("aria-selected",i===n));store.set("rexo_tab",n);scrollTo({top:0,behavior:"instant"})}

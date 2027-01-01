@@ -41,13 +41,15 @@ function gifts(){
 // ---- Tournaments ----
 function news(){
  if(!$("tourlist"))return;
- const list=data.news.filter(n=>n.kind==="tour");
- $("tourlist").replaceChildren(...(list.length?list.map(n=>{const c=el("div","","card");
-  if(n.img){const i=el("img","");i.src="/img/"+encodeURIComponent(n.img);i.alt=n.title;i.loading="lazy";c.append(i)}
-  c.append(el("h3",n.title));
-  if(n.date)c.append(el("p",new Date(n.date+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"}),"tag"));
-  c.append(el("p",n.text,"mu"));
-  if(String(n.link).startsWith("https://")){const a=el("a","Register / വിവരങ്ങൾ →");a.href=n.link;a.target="_blank";a.rel="noopener";a.style.color="var(--gold)";c.append(a)}
+ const day=d=>new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"});
+ $("tourlist").replaceChildren(...(data.tours.length?data.tours.map(t=>{const c=el("div","","card");
+  if(t.img){const i=el("img","");i.src="/img/"+encodeURIComponent(t.img);i.alt=t.name;i.loading="lazy";c.append(i)}
+  c.append(el("h3",t.name),el("p",day(t.date)+(t.time?" · "+t.time:""),"tag"),el("p",(t.fee?"Fee ₹ "+t.fee:"Free entry")+" · "+t.size+" players · "+t.slots+" slots · Last date "+day(t.deadline||t.date),"mu"));
+  if(t.prize)c.append(el("p","🏆 "+t.prize,"tag"));
+  if(t.details){const p=el("p",t.details,"mu");p.style.whiteSpace="pre-line";c.append(p)}
+  if(t.fee)c.append(el("p","⚠️ NO REFUND","tag"));
+  if(t.closed)c.append(el("p","Registration closed","mu"));
+  else{const a=el("a",t.fee?"Register Now · ₹ "+t.fee+" →":"Register Now · Free →","btn");a.href="/register?t="+encodeURIComponent(t.id);a.style.cssText="display:block;text-align:center;text-decoration:none;margin-top:14px";c.append(a)}
   return reveal(c)}):[el("p","ഇപ്പോൾ tournament ഇല്ല. ഉടൻ വരും.","mu")]));
 }
 // ---- Name maker ----
@@ -78,7 +80,7 @@ function names(){
 }
 if($("q")){$("q").oninput=()=>{shown=20;names()};$("more").onclick=()=>{shown+=20;names()}}
 async function load(){
- try{const d=await(await fetch("/api/public")).json();data={giveaways:d.giveaways||[],news:d.news||[],names:d.names||[],nameOpt:d.nameOpt||{},taken:d.taken||[]};
+ try{const d=await(await fetch("/api/public")).json();data={giveaways:d.giveaways||[],news:d.news||[],names:d.names||[],nameOpt:d.nameOpt||{},taken:d.taken||[],tours:d.tours||[]};
   if(d.zoneBanner&&$("zb")){$("zb").src="/img/"+encodeURIComponent(d.zoneBanner);$("zb").hidden=false}
   gifts();news();names();
   if(location.hash)document.querySelector(location.hash)?.scrollIntoView()}

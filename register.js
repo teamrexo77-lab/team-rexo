@@ -24,7 +24,7 @@ async function form(){
  for(let i=1;i<=t.size;i++){const f=el("fieldset","");f.append(el("legend","Player "+i+(i===1&&t.size>1?" (leader)":"")));
   for(const[c,h,n]of[["pn","In-game name *",30],["pu","UID *",12]]){const x=el("input","",c);x.placeholder=h;x.maxLength=n;x.setAttribute("aria-label","Player "+i+" "+h);if(c==="pu")x.inputMode="numeric";f.append(x)}
   $("players").append(f)}
- $("rules").replaceChildren(...[...(t.rules?t.rules.split("\n").map(s=>s.replace(/^\s*\d+[.)]\s*/,"").trim()).filter(Boolean):RULES),...(t.fee?["Registration fee തിരികെ നൽകില്ല (No refund)."]:[])].map(s=>el("li",s)));
+ $("rules").replaceChildren(...[...(t.rules?t.rules.split("\n").map(s=>s.replace(/^\s*\d+[.)]\s*/,"").trim()).filter(Boolean):RULES),...(t.fee?["No refund: Team വരാതിരുന്നാലോ പിന്മാറിയാലോ disqualify ആയാലോ fee തിരികെ കിട്ടില്ല. Tournament cancel ആയാലോ, organiser-ന്റെ ഭാഗത്തെ പ്രശ്നം കൊണ്ട് team-ന് കളിക്കാൻ പറ്റാതെ വന്നാലോ മുഴുവൻ fee തിരികെ നൽകും."]:[])].map(s=>el("li",s)));
  $("refund").hidden=$("c_refund").hidden=$("paynote").hidden=!t.fee;
  $("pay").textContent=t.fee?"₹ "+t.fee+" അടച്ച് Register ചെയ്യാം →":"Free ആയി Register ചെയ്യാം →";
  $("rf").hidden=false;
@@ -66,7 +66,7 @@ function draw(r,id,k){
  const parts=[ok?head(r.fee?"Payment successful":"Registration successful","നിങ്ങളുടെ team register ആയി. Screenshot എടുത്ത് വെക്കൂ.",tick())
   :expired?head("Payment time കഴിഞ്ഞു","പണം പോയിട്ടുണ്ടെങ്കിൽ വീണ്ടും അടയ്ക്കരുത്. Admin-നെ contact ചെയ്യൂ.",el("div","⌛","big"))
   :head(state==="check"?"Admin പരിശോധിക്കണം":"Payment കാത്തിരിക്കുന്നു",state==="check"?"Admin-നെ contact ചെയ്യൂ.":"പണം അടച്ചാൽ ഇവിടെ തനിയെ മാറും. വീണ്ടും വീണ്ടും അടയ്ക്കരുത്.",el("div","","spin")),card];
- if(r.fee)parts.push(el("div","⚠️ NO REFUND — registration fee തിരികെ കിട്ടില്ല.","warn"));
+ if(r.fee)parts.push(el("div","⚠️ NO REFUND — Team വരാതിരുന്നാലോ പിന്മാറിയാലോ disqualify ആയാലോ fee തിരികെ കിട്ടില്ല. Tournament cancel ആയാലോ, organiser-ന്റെ ഭാഗത്തെ പ്രശ്നം കൊണ്ട് team-ന് കളിക്കാൻ പറ്റാതെ വന്നാലോ മുഴുവൻ fee തിരികെ നൽകും.","warn"));
  $("st").replaceChildren(...parts,acts);
  if(ok)confetti();
 }

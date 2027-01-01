@@ -47,7 +47,7 @@ function news(){
   c.append(el("h3",t.name),el("p",day(t.date)+(t.time?" · "+t.time:""),"tag"),el("p",(t.fee?"Fee ₹ "+t.fee:"Free entry")+" · "+t.size+" players · "+t.slots+" slots · Last date "+day(t.deadline||t.date),"mu"));
   if(t.prize)c.append(el("p","🏆 "+t.prize,"tag"));
   if(t.details){const p=el("p",t.details,"mu");p.style.whiteSpace="pre-line";c.append(p)}
-  if(t.fee)c.append(el("p","⚠️ NO REFUND","tag"));
+  if(t.fee)c.append(el("p","⚠️ NO REFUND (tournament cancel ആയാൽ മാത്രം refund)","tag"));
   if(t.closed)c.append(el("p","Registration closed","mu"));
   else{const a=el("a",t.fee?"Register Now · ₹ "+t.fee+" →":"Register Now · Free →","btn");a.href="/register?t="+encodeURIComponent(t.id);a.style.cssText="display:block;text-align:center;text-decoration:none;margin-top:14px";c.append(a)}
   return reveal(c)}):[el("p","ഇപ്പോൾ tournament ഇല്ല. ഉടൻ വരും.","mu")]));

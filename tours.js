@@ -149,6 +149,7 @@ module.exports = ({ db, bad, str, serial, limited, readState, site }) => {
       18: r.players.map(p => `${p.name} (${p.uid})`).join(", "), 20: r.phone, 22: "@" + r.instagram + (r.teamInstagram ? " · team @" + r.teamInstagram : ""), 24: String(r.players.length),
       32: String(r.fee), 33: String(r.fee), 35: "₹ " + r.fee, 38: r.fee ? "PAID" : "FREE ENTRY", 40: money, 42: "₹ 0", 44: r.method, 45: "TRANSACTION ID / UTR: " + (r.utr || "—") };
     const esc = v => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    fill[53] = "6. Registration fees are non-refundable, including for withdrawal, absence or disqualification. A full refund is given only if the tournament is cancelled or the organiser is unable to let the team play.";
     let i = 0;
     return rezip(fs.readFileSync(path.join(__dirname, "invoice.docx")), "word/document.xml",
       xml => xml.replace(/(<w:t(?: [^>]*)?>)([^<]*)(<\/w:t>)/g, (m, a, old, z) => { const v = fill[i++]; return v === undefined ? m : a + esc(v) + z; }));

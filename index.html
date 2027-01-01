@@ -448,7 +448,7 @@ let teamKey="";
 const seen=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle("in",e.isIntersecting||(e.target.classList.contains("in")&&e.intersectionRatio>0))),{threshold:[0,.08]});
 function renderTeam(list){
  const key=JSON.stringify(list);if(key===teamKey)return;teamKey=key;$("team").hidden=!list.length;seen.disconnect();
- $("people").replaceChildren(...[...list].sort((a,b)=>(b.role==="Leader")-(a.role==="Leader")).map(p=>{
+ $("people").replaceChildren(...list.map(p=>{
   const c=el("article","","person"),i=el("img",""),t=el("div","");i.src="/img/"+encodeURIComponent(p.img);i.alt=p.name;i.loading="lazy";
   t.append(el("small",p.role),el("h3",p.name),el("p",p.text));c.append(i,t);seen.observe(c);return c}));
 }

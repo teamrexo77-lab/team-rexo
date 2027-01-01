@@ -184,12 +184,15 @@ async function ffLookup(uid) {
 
 const tours = require("./tours")({ db, bad, str, serial: fn => serial(fn), limited: (...a) => limited(...a), readState: f => readState(f), site: () => SITE });
 
+// admin ക്രമം വെക്കുന്നതുവരെ പഴയതുപോലെ: Leader ആദ്യം
+const teamOf = s => s.teamOrdered ? s.team : [...(s.team || [])].sort((a, b) => (b.role === "Leader") - (a.role === "Leader"));
+
 // ---------- API ----------
 async function api(req, url, body, ip) {
   const now = Date.now(), route = req.method + " " + url.pathname;
   if (route === "GET /api/public") {
     const s = await readState();
-    return { ok: true, cfg: lightBanner(s.cfg), members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways.map(({ code, ...g }) => g),
+    return { ok: true, cfg: lightBanner(s.cfg), members: s.members, team: teamOf(s), fest: s.fest || {}, giveaways: s.giveaways.map(({ code, ...g }) => g),
       news: s.news || [], names: openNames(s).map(({ id, text, reserved }) => ({ id, text, reserved })), nameOpt: s.nameOpt || NAME_OPT,
       taken: [...playerKeys(s)], zoneBanner: s.zoneBanner || "", tours: tours.publicTours(s) };
   }
@@ -329,7 +332,7 @@ async function api(req, url, body, ip) {
       if (a === "delNews") { oldImg = (s.news || []).find(n => n.id === body.id)?.img || ""; s.news = (s.news || []).filter(n => n.id !== body.id); }
       if (a === "savePerson") {
         const p = body.person || {}, i = s.team.findIndex(x => x.id === p.id), old = s.team[i];
-        const person = { id: old ? old.id : crypto.randomUUID(), name: str(p.name, 40), role: ["Leader", "Officer"].includes(p.role) ? p.role : "Officer", text: str(p.text, 400), img: old ? old.img : "" };
+        const person = { id: old ? old.id : crypto.randomUUID(), name: str(p.name, 40), role: ["Leader", "Acting Leader", "Officer"].includes(p.role) ? p.role : "Officer", text: str(p.text, 400), img: old ? old.img : "" };
         if (!person.name) throw bad(400, "പേര് വേണം");
         if (!old && s.team.length >= 12) throw bad(400, "12 പേരിൽ കൂടുതൽ പറ്റില്ല");
         if (p.photo) {
@@ -358,8 +361,12 @@ async function api(req, url, body, ip) {
           await db.setImg(s.zoneBanner, body.photo);
         }
       }
+      if (a === "movePerson") {
+        const list = [...teamOf(s)], i = list.findIndex(x => x.id === body.id), j = i + (body.dir === -1 ? -1 : 1);
+        if (i >= 0 && list[j]) { [list[i], list[j]] = [list[j], list[i]]; s.team = list; s.teamOrdered = true; }
+      }
       if (a === "delPerson") { oldImg = (s.team.find(x => x.id === body.id) || {}).img || ""; s.team = s.team.filter(x => x.id !== body.id); }
-      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName", "saveZoneBanner", "delZoneBanner", "saveTour", "delTour"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
+      if (["saveCfg", "saveMembers", "addGift", "delGift", "savePerson", "delPerson", "movePerson", "saveFest", "delFest", "saveNameOpt", "addNews", "delNews", "addNames", "delName", "approveName", "freeName", "saveZoneBanner", "delZoneBanner", "saveTour", "delTour"].includes(a)) { await db.setState(s); cached = s; cachedAt = Date.now(); }
       if (oldImg) await db.delImg(oldImg).catch(e => console.error(e.message));
       await ffClean(now).catch(e => console.error(e.message));
       const apps = [];
@@ -370,7 +377,7 @@ async function api(req, url, body, ip) {
       const regs = [];
       for (const r of await db.listRegs()) if (r.status !== "confirmed" && now - r.created > 30 * 86400000) await db.delReg(r.id); else regs.push(r);
       regs.sort((x, y) => y.created - x.created);
-      return { ok: true, claims, tours: s.tours || [], regs, cfg: s.cfg, members: s.members, team: s.team, fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || NAME_OPT, zoneBanner: s.zoneBanner || "", apps: apps.sort((x, y) => y.time - x.time) };
+      return { ok: true, claims, tours: s.tours || [], regs, cfg: s.cfg, members: s.members, team: teamOf(s), fest: s.fest || {}, giveaways: s.giveaways, news: s.news || [], names: namesOf(s), nameOpt: s.nameOpt || NAME_OPT, zoneBanner: s.zoneBanner || "", apps: apps.sort((x, y) => y.time - x.time) };
     });
   }
   throw bad(404, "Not found");

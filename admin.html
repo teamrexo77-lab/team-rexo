@@ -227,7 +227,7 @@ body::before{content:"";position:fixed;inset:-40%;z-index:-1;pointer-events:none
  <section><h2>Leaders <em>പരിചയപ്പെടുത്തൽ</em></h2>
 <p class="mu">Photo: 9:16 (1080 × 1920). Background: #0B0A0C, അല്ലെങ്കിൽ background ഇല്ലാത്ത PNG.</p>
 <form id="tf"><label for="t_name">പേര്</label><input id="t_name" type="text" required maxlength="40">
-<label for="t_role">Role</label><select id="t_role"><option>Leader</option><option>Officer</option></select>
+<label for="t_role">Role</label><select id="t_role"><option>Leader</option><option>Acting Leader</option><option>Officer</option></select>
 <label for="t_text">കുറച്ച് വാക്കുകൾ</label><textarea id="t_text" maxlength="400"></textarea>
 <label for="t_photo">Photo (edit ചെയ്യുമ്പോൾ ഒഴിച്ചിട്ടാൽ പഴയത് തുടരും)</label><input id="t_photo" type="file" accept="image/*">
 <div class="acts"><button class="btn">Save person</button><button class="btn ghost" type="reset">Clear</button></div></form><div id="tlist"></div></section>
@@ -404,10 +404,11 @@ $("tr_csv").onclick=()=>{const q=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));a.download="team-rexo-registrations.csv";document.body.append(a);a.click();a.remove()};
 // ---- Leaders ----
 let person="";
-function showTeam(list){$("tlist").replaceChildren(...list.map(p=>{const r=el("div","","row"),a=el("div","","acts"),i=el("img","");
+function showTeam(list){$("tlist").replaceChildren(...list.map((p,n)=>{const r=el("div","","row"),a=el("div","","acts"),i=el("img","");
  i.src="/img/"+encodeURIComponent(p.img);i.alt="";i.style.cssText="width:80px;aspect-ratio:9/16;object-fit:cover";
+ for(const[label,dir]of[["↑ മുകളിലേക്ക്",-1],["↓ താഴേക്ക്",1]]){const m=btn(label,()=>call("movePerson",{id:p.id,dir}).catch(e=>toast(e.message)));m.disabled=!list[n+dir];a.append(m)}
  a.append(btn("Edit",()=>{person=p.id;$("t_name").value=p.name;$("t_role").value=p.role;$("t_text").value=p.text;$("t_photo").value="";$("tf").scrollIntoView()}),btn("Delete",()=>call("delPerson",{id:p.id}),true));
- r.append(i,el("h3",p.name),el("p",p.role,"mu"),a);return r}))}
+ r.append(i,el("h3",(n+1)+". "+p.name),el("p",p.role,"mu"),a);return r}))}
 async function shrink(file,mw=720,mh=1280){
  const img=await createImageBitmap(file),k=Math.min(1,mw/img.width,mh/img.height),c=document.createElement("canvas");
  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
